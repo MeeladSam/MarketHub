@@ -1,0 +1,27 @@
+const service = require('./checkout.service');
+
+async function placeOrder(req, res) {
+    try {
+        const result = await service.placeOrder(req.body);
+
+        res.status(201).json({
+            message: 'Order created successfully',
+            ...result
+        });
+
+    } catch (error) {
+        if (!error.statusCode) {
+            console.error(error);
+        }
+
+        res.status(error.statusCode || 500).json({
+            message: error.statusCode
+                ? error.message
+                : 'Internal server error'
+        });
+    }
+}
+
+module.exports = {
+    placeOrder
+};
