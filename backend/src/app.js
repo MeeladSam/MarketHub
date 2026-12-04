@@ -37,4 +37,21 @@ if (process.env.NODE_ENV === 'development') {
     }, checkoutRoutes);
 }
 
+
+// Enable only for loopback development until trusted merchant middleware is wired.
+if (process.env.NODE_ENV === 'development' && process.env.ORDERS_DEV_IDENTITY === 'true') {
+    const merchantRoutes = require('./features/merchant-orders/merchant-orders.routes');
+    app.use('/api/merchant-orders', (req, res, next) => {
+        if (!['127.0.0.1', '::1', '::ffff:127.0.0.1'].includes(req.socket.remoteAddress)) {
+            return res.sendStatus(403);
+        }
+        req.orderActor = {
+            role: 'merchant',
+            tenantId: Number(req.get('X-Dev-Tenant-Id')),
+            storeId: Number(req.get('X-Dev-Store-Id'))
+        };
+        next();
+    }, merchantRoutes);
+}
+
 module.exports = app;
