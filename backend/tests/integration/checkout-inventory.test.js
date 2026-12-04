@@ -145,4 +145,95 @@ test('checkout and inventory share one MySQL transaction', async (suite) => {
         assert.equal(await product(201), 10);
         assert.deepEqual(await related(201), { moves: [], events: [], items: [] });
     });
+
+    await suite.test('quotes server prices and uses the database store currency', async () => {
+        const payload = { tenantId: 2, storeId: 2, customerId: 2, items: [item(201)] };
+        const quote = await checkout.getQuote(payload);
+        assert.equal(quote.currency, 'EUR');
+        assert.equal(quote.total, '9.00');
+        assert.equal(quote.items[0].title, 'Other store item');
+        assert.deepEqual(await related(201), { moves: [], events: [], items: [] });
+
+        const order = await place([item(201)], payload);
+        assert.equal(order.currency, 'EUR');
+        const saved = await query('SELECT currency FROM orders WHERE id = ?', [order.orderId]);
+        assert.deepEqual(saved, [{ currency: 'EUR' }]);
+    });
+
+    await suite.test('concurrent identical requests commit once and changed payloads conflict', async () => {
+        process.env.CHECKOUT_IDEMPOTENCY_ENABLED = 'true';
+        const payload = { tenantId: 1, storeId: 1, customerId: 1, shippingCity: 'Nablus', shippingCountry: 'PS', items: [item(107, 2), item(108)] };
+        const key = 'checkout-integration-key-1';
+        try {
+            await assert.rejects(checkout.placeOrder(payload), { statusCode: 400 });
+            const [first, replay] = await Promise.all([
+                checkout.placeOrder(payload, key),
+                checkout.placeOrder({ ...payload, items: [...payload.items].reverse() }, key)
+            ]);
+            assert.deepEqual(first, replay);
+            await assert.rejects(checkout.placeOrder({ ...payload, items: [item(107)] }, key), { statusCode: 409 });
+            assert.equal(await product(107), 8);
+            assert.equal((await related(107)).moves.length, 1);
+            assert.equal((await related(107)).items.length, 1);
+        } finally {
+            delete process.env.CHECKOUT_IDEMPOTENCY_ENABLED;
+        }
+    });
+
+    await suite.test('pre-commit deadlock retries the entire attempt after rollback', async () => {
+        const original = repository.createOrderItem;
+        let attempts = 0;
+        repository.createOrderItem = async (connection, line) => {
+            await original(connection, line);
+            if (++attempts === 1) {
+                throw Object.assign(new Error('Simulated deadlock'), { code: 'ER_LOCK_DEADLOCK' });
+            }
+        };
+        try {
+            await place([item(109)]);
+        } finally {
+            repository.createOrderItem = original;
+        }
+        assert.equal(attempts, 2);
+        assert.equal(await product(109), 9);
+        const state = await related(109);
+        assert.equal(state.items.length, 1);
+        assert.equal(state.moves.length, 1);
+        assert.equal(state.events.length, 1);
+    });
+
+    await suite.test('a lost commit acknowledgement is reconciled only by an explicit replay', async () => {
+        process.env.CHECKOUT_IDEMPOTENCY_ENABLED = 'true';
+        const payload = { tenantId: 1, storeId: 1, customerId: 1, shippingCity: 'Nablus', shippingCountry: 'PS', items: [item(110)] };
+        const key = 'checkout-integration-key-2';
+        const original = repository.getConnection;
+        let attempts = 0;
+        repository.getConnection = async () => {
+            const connection = await original();
+            attempts++;
+            const commit = connection.commit.bind(connection);
+            connection.commit = async () => {
+                await commit();
+                throw Object.assign(new Error('Simulated lost acknowledgement'), { code: 'ER_LOCK_WAIT_TIMEOUT' });
+            };
+            return connection;
+        };
+        try {
+            try {
+                await assert.rejects(checkout.placeOrder(payload, key), /lost acknowledgement/);
+                assert.equal(attempts, 1);
+            } finally {
+                repository.getConnection = original;
+            }
+            const replay = await checkout.placeOrder(payload, key);
+            const state = await related(110);
+            assert.equal(state.items.length, 1);
+            assert.equal(state.moves.length, 1);
+            assert.equal(state.items[0].order_id, replay.orderId);
+            assert.equal(await product(110), 9);
+        } finally {
+            delete process.env.CHECKOUT_IDEMPOTENCY_ENABLED;
+        }
+    });
+
 });

@@ -13,4 +13,8 @@ INSERT INTO products (id, tenant_id, store_id, sku, title, category, price, stoc
 (104, 1, 1, 'TEST-104', 'Later rollback item', 'test', 3.00, 10, NOW()),
 (105, 1, 1, 'TEST-105', 'Scarce item', 'test', 4.00, 1, NOW()),
 (106, 1, 1, 'TEST-106', 'Adjustment item', 'test', 8.00, 10, NOW()),
+(107, 1, 1, 'TEST-107', 'Idempotency item', 'test', 3.00, 10, NOW()),
+(108, 1, 1, 'TEST-108', 'Second idempotency item', 'test', 4.00, 10, NOW()),
+(109, 1, 1, 'TEST-109', 'Retry item', 'test', 6.00, 10, NOW()),
+(110, 1, 1, 'TEST-110', 'Lost acknowledgement item', 'test', 7.00, 10, NOW()),
 (201, 2, 2, 'TEST-201', 'Other store item', 'test', 9.00, 10, NOW());

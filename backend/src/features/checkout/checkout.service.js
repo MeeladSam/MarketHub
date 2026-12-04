@@ -1,6 +1,7 @@
 const repository = require('./checkout.repository');
 const { mutateStock } = require('../inventory/stock-mutation');
-const { randomBytes } = require('node:crypto');
+const { createHash, randomBytes, randomInt } = require('node:crypto');
+const { setTimeout: delay } = require('node:timers/promises');
 
 function createError(message, statusCode = 400) {
     const error = new Error(message);
@@ -20,7 +21,7 @@ function toMoney(cents) {
     return (cents / 100).toFixed(2);
 }
 
-function validateCheckout(data) {
+function validateCart(data) {
     if (!data || typeof data !== 'object') {
         throw createError('Invalid checkout data');
     }
@@ -57,7 +58,10 @@ function validateCheckout(data) {
 
         productIds.add(item.productId);
     }
+}
 
+function validateCheckout(data) {
+    validateCart(data);
     if (
         typeof data.shippingCity !== 'string' ||
         !data.shippingCity.trim() ||
@@ -74,8 +78,41 @@ function validateCheckout(data) {
     }
 }
 
-async function placeOrder(data) {
+const LOCK_ERRORS = new Set(['ER_LOCK_DEADLOCK', 'ER_LOCK_WAIT_TIMEOUT']);
+const MAX_ATTEMPTS = 3;
+
+function getRequest(data, key) {
+    if (process.env.CHECKOUT_IDEMPOTENCY_ENABLED !== 'true') return null;
+    if (typeof key !== 'string' || !/^[A-Za-z0-9._~-]{16,128}$/.test(key)) {
+        throw createError('A valid Idempotency-Key header is required');
+    }
+
+    const payload = [
+        data.shippingCity.trim(),
+        data.shippingCountry,
+        [...data.items].sort((a, b) => a.productId - b.productId)
+            .map(({ productId, quantity }) => [productId, quantity])
+    ];
+    const hash = createHash('sha256').update(JSON.stringify(payload)).digest('hex');
+    return { key, hash };
+}
+
+async function placeOrder(data, idempotencyKey) {
     validateCheckout(data);
+    const request = getRequest(data, idempotencyKey);
+
+    for (let attempt = 1; ; attempt++) {
+        const state = { retryable: false };
+        try {
+            return await placeOrderAttempt(data, request, state);
+        } catch (error) {
+            if (!state.retryable || attempt === MAX_ATTEMPTS) throw error;
+            await delay(10 * 2 ** (attempt - 1) + randomInt(10));
+        }
+    }
+}
+
+async function placeOrderAttempt(data, request, state) {
 
     const {
         tenantId,
@@ -85,8 +122,7 @@ async function placeOrder(data) {
         shippingCountry
     } = data;
 
-    // Temporary currency for local testing
-    const currency = 'SAR';
+
 
     // Consistent lock order reduces deadlock risk
     const items = [...data.items].sort(
@@ -94,7 +130,8 @@ async function placeOrder(data) {
     );
 
     const connection = await repository.getConnection();
-
+    let connectionHealthy = true;
+    let commitStarted = false;
     try {
         await connection.beginTransaction();
 
@@ -105,6 +142,24 @@ async function placeOrder(data) {
         if (!customer) {
             throw createError('Customer not found', 404);
         }
+
+        if (request) {
+            const saved = await repository.claimRequest(connection, data, request);
+            if (saved.request_hash !== request.hash) {
+                throw createError('This idempotency key was used for different checkout details', 409);
+            }
+            if (saved.response_json !== null) {
+                commitStarted = true;
+                await connection.commit();
+                return typeof saved.response_json === 'string'
+                    ? JSON.parse(saved.response_json)
+                    : saved.response_json;
+            }
+        }
+
+        const store = await repository.getStore(connection, tenantId, storeId);
+        if (!store) throw createError('Store not found', 404);
+        const { currency } = store;
 
         let subtotalCents = 0;
         const orderItems = [];
@@ -117,7 +172,7 @@ async function placeOrder(data) {
                 item.productId
             );
 
-            if (!product || !product.is_active) {
+            if (!product || Number(product.is_active) !== 1) {
                 throw createError(
                     'Product is unavailable', 409
                 );
@@ -194,9 +249,7 @@ async function placeOrder(data) {
             });
         }
 
-        await connection.commit();
-
-        return {
+        const result = {
             orderId,
             orderNumber,
             status: 'pending',
@@ -206,15 +259,54 @@ async function placeOrder(data) {
             items: orderItems
         };
 
+        if (request) await repository.completeRequest(connection, data, request, result);
+        commitStarted = true;
+        await connection.commit();
+        return result;
     } catch (error) {
-        await connection.rollback();
+        try {
+            await connection.rollback();
+            state.retryable = !commitStarted && LOCK_ERRORS.has(error.code);
+        } catch (rollbackError) {
+            connectionHealthy = false;
+            connection.destroy();
+            console.error('Checkout rollback failed', rollbackError.code || rollbackError.name);
+        }
         throw error;
+    } finally {
+        if (connectionHealthy) connection.release();
+    }
+}
 
+async function getQuote(data) {
+    validateCart(data);
+    const { tenantId, storeId, customerId, items } = data;
+    const connection = await repository.getConnection();
+    try {
+        const store = await repository.getStore(connection, tenantId, storeId);
+        const customer = await repository.getCustomer(connection, tenantId, storeId, customerId);
+        if (!store || !customer) throw createError('Customer or store not found', 404);
+
+        const products = await repository.getProductsForQuote(connection, tenantId, storeId, items.map((item) => item.productId));
+        const byId = new Map(products.map((product) => [product.id, product]));
+        let subtotal = 0;
+        const lines = items.map(({ productId, quantity }) => {
+            const product = byId.get(productId);
+            if (!product || Number(product.is_active) !== 1) throw createError('Product is unavailable', 409);
+            if (product.stock_qty < quantity) throw createError(`Insufficient stock for ${product.title}`, 409);
+            const unit = toCents(product.price);
+            const line = unit * quantity;
+            if (!Number.isSafeInteger(line) || line < 0 || line > 999999999999) {
+                throw createError('Invalid item total');
+            }
+            subtotal += line;
+            return { productId, title: product.title, quantity, unitPrice: toMoney(unit), lineTotal: toMoney(line) };
+        });
+        if (subtotal > 999999999999) throw createError('Order total is too large');
+        return { currency: store.currency, subtotal: toMoney(subtotal), total: toMoney(subtotal), items: lines };
     } finally {
         connection.release();
     }
 }
 
-module.exports = {
-    placeOrder
-};
+module.exports = { placeOrder, getQuote };

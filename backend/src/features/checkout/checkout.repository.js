@@ -84,7 +84,58 @@ async function createOrderItem(connection, item) {
     );
 }
 
+async function getStore(connection, tenantId, storeId) {
+    const [rows] = await connection.execute(
+        'SELECT currency FROM stores WHERE tenant_id = ? AND id = ?',
+        [tenantId, storeId]
+    );
+
+    return rows[0] || null;
+}
+
+async function claimRequest(connection, scope, request) {
+    const values = [scope.tenantId, scope.storeId, scope.customerId, request.key];
+    await connection.execute(
+        `INSERT INTO checkout_requests (tenant_id, store_id, customer_id, request_key, request_hash)
+         VALUES (?, ?, ?, ?, ?)
+         ON DUPLICATE KEY UPDATE request_key = checkout_requests.request_key`,
+        [...values, request.hash]
+    );
+
+    const [rows] = await connection.execute(
+        `SELECT request_hash, response_json FROM checkout_requests
+         WHERE tenant_id = ? AND store_id = ? AND customer_id = ? AND request_key = ?
+         FOR UPDATE`,
+        values
+    );
+
+    return rows[0];
+}
+
+async function completeRequest(connection, scope, request, result) {
+    await connection.execute(
+        `UPDATE checkout_requests SET order_id = ?, response_json = ?
+         WHERE tenant_id = ? AND store_id = ? AND customer_id = ? AND request_key = ?`,
+        [result.orderId, JSON.stringify(result), scope.tenantId, scope.storeId, scope.customerId, request.key]
+    );
+}
+
+async function getProductsForQuote(connection, tenantId, storeId, productIds) {
+    const placeholders = productIds.map(() => '?').join(', ');
+    const [rows] = await connection.execute(
+        `SELECT id, title, price, stock_qty, is_active FROM products
+         WHERE tenant_id = ? AND store_id = ? AND id IN (${placeholders})`,
+        [tenantId, storeId, ...productIds]
+    );
+
+    return rows;
+}
+
 module.exports = {
+    getStore,
+    claimRequest,
+    completeRequest,
+    getProductsForQuote,
     getConnection,
     getCustomer,
     lockProduct,
