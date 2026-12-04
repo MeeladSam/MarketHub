@@ -131,7 +131,17 @@ async function getProductsForQuote(connection, tenantId, storeId, productIds) {
     return rows;
 }
 
+async function findRequest(scope, key) {
+    const [rows] = await pool.execute(
+        `SELECT request_hash, response_json FROM checkout_requests
+         WHERE tenant_id = ? AND store_id = ? AND customer_id = ? AND request_key = ?`,
+        [scope.tenantId, scope.storeId, scope.customerId, key]
+    );
+    return rows[0] || null;
+}
+
 module.exports = {
+    findRequest,
     getStore,
     claimRequest,
     completeRequest,

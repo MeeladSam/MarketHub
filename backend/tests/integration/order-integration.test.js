@@ -1,0 +1,213 @@
+const assert = require('node:assert/strict');
+const { randomBytes, randomUUID } = require('node:crypto');
+const { test } = require('node:test');
+
+test('Bana auth and cart contracts scope order operations', async (suite) => {
+    assert.match(process.env.DB_NAME || '', /^markethub_test_[a-z0-9_]+$/);
+    process.env.CHECKOUT_IDEMPOTENCY_ENABLED = 'true';
+    process.env.JWT_SECRET = randomBytes(32).toString('hex');
+    const { createApp } = require('../../src/app');
+    const pool = require('../../src/config/database');
+    const { generateToken } = require('../../src/utils/token');
+    const { createSessionService } = require('../../src/services/session.service');
+    const { createTenantService } = require('../../src/services/tenant.service');
+    const { createCartService } = require('../../src/services/cart.service');
+    const { createRedisClient } = require('../../src/config/redis');
+    const { createSessionRepository } = require('../../src/repositories/session.repository');
+    const { createCartRepository } = require('../../src/repositories/cart.repository');
+
+    const users = new Map([
+        ['11', { id: '11', role: 'customer', isActive: true }],
+        ['12', { id: '12', role: 'customer', isActive: true }],
+        ['13', { id: '13', role: 'customer', isActive: true }],
+        ['20', { id: '20', role: 'merchant', isActive: true }],
+        ['21', { id: '21', role: 'merchant', isActive: true }],
+        ['22', { id: '22', role: 'merchant', isActive: false }]
+    ]);
+    const scopes = {
+        '11:1': { tenantId: 1, storeId: 1, customerId: 1 },
+        '12:2': { tenantId: 2, storeId: 2, customerId: 2 },
+        '13:1': { tenantId: 1, storeId: 1, customerId: 3 }
+    };
+    const permissions = { '20:1': ['orders:read', 'orders:fulfill'], '21:1': ['orders:read'] };
+    const tenantService = createTenantService({
+        async findAccountById(id) { return users.get(id); },
+        async findStoreById(id) { return { id, isActive: true }; },
+        async getStorePermissions(id, store) { return permissions[id + ':' + store]; }
+    });
+
+    const redisUrl = process.env.MARKETHUB_TEST_REDIS_URL;
+    const redis = redisUrl ? createRedisClient(redisUrl) : null;
+    if (redis) await redis.connect();
+    const isolation = 'markethub:test:' + randomUUID();
+    const sessions = new Map();
+    const sessionRepository = redis ? createSessionRepository(redis, { prefix: isolation + ':session' }) : {
+        async createSession(id, userId) { sessions.set(id, { userId }); return true; },
+        async findSession(id) { return sessions.get(id); },
+        async deleteSession(id) { sessions.delete(id); }
+    };
+    const sessionService = createSessionService(sessionRepository);
+
+    const memoryCarts = new Map();
+    const cartRepository = redis ? createCartRepository(redis, { prefix: isolation + ':cart' }) : {
+        async getCart(store, user) { return memoryCarts.get(store + ':' + user) || []; }
+    };
+    let cartUnavailable = false;
+    const cartService = createCartService({
+        async getCart(store, account) {
+            if (cartUnavailable) throw new Error('Simulated unavailable cart');
+            return cartRepository.getCart(store, account);
+        }
+    }, {
+        async canAccessStore(account, store) { return Boolean(scopes[account + ':' + store]); },
+        async productExistsInStore() { return true; }
+    });
+    async function loadFixture(product, quantity) {
+        if (redis) {
+            await redis.del(cartRepository.getKey('1', '11'));
+            await cartRepository.addItem('1', '11', product, quantity);
+        } else {
+            memoryCarts.set('1:11', [{ productId: String(product), quantity }]);
+        }
+    }
+
+    const tokens = new Map();
+    for (const id of users.keys()) {
+        const session = await sessionService.createSession(id);
+        tokens.set(id, { token: generateToken(id, session.sessionId), sessionId: session.sessionId });
+    }
+
+    let cleanupCalled = 0;
+    let safeRevision = 'rev-1';
+    let cleanupMode = 'changed';
+    const dependencies = {
+        sessionService,
+        userRepository: { async findById(id) { return users.get(id); } },
+        tenantService,
+        customerIdentityRepository: { async findCustomerScope(id, store) { return scopes[id + ':' + store]; } },
+        cartService
+    };
+    const safeCleanup = {
+        async getSnapshot(account, store) {
+            return { ...await cartService.getCart(account, store), revision: safeRevision };
+        },
+        async removePurchasedIfUnchanged({ revision, items }) {
+            cleanupCalled++;
+            assert.equal(items.length, 1);
+            if (cleanupMode === 'unavailable') throw new Error('Simulated post-commit Redis failure');
+            return revision === safeRevision && cleanupMode === 'unchanged';
+        }
+    };
+    async function serverFor(options) {
+        const app = createApp(options);
+        return new Promise((resolve) => {
+            const server = app.listen(0, '127.0.0.1', () => resolve(server));
+        });
+    }
+    const firstServer = await serverFor(dependencies);
+    const secondServer = await serverFor({ ...dependencies, cartCleanup: safeCleanup });
+    suite.after(async () => {
+        for (const server of [firstServer, secondServer]) {
+            await new Promise((resolve, reject) => server.close((error) => error ? reject(error) : resolve()));
+        }
+        if (redis) {
+            await redis.del(cartRepository.getKey('1', '11'));
+            for (const [id, { sessionId }] of tokens) {
+                try { await sessionService.revokeSession(sessionId, id); } catch (error) {
+                    if (error.statusCode !== 401) throw error;
+                }
+            }
+            await redis.quit();
+        }
+        await pool.end();
+    });
+    function request(path, { user, key, body, method = body ? 'POST' : 'GET', server = firstServer } = {}) {
+        return fetch('http://127.0.0.1:' + server.address().port + '/api/stores' + path, {
+            method,
+            headers: {
+                ...(user ? { Authorization: 'Bearer ' + tokens.get(user).token } : {}),
+                ...(body ? { 'Content-Type': 'application/json' } : {}),
+                ...(key ? { 'Idempotency-Key': key } : {})
+            },
+            body: body && JSON.stringify(body)
+        });
+    }
+    const quotePath = '/1/checkout/quote';
+    const placePath = '/1/checkout';
+    async function getQuote(server = firstServer) {
+        const response = await request(quotePath, { method: 'POST', user: '11', server });
+        assert.equal(response.status, 200);
+        return response.json();
+    }
+    const shipping = { shippingCity: 'Nablus', shippingCountry: 'PS' };
+
+    await suite.test('customer and merchant scope comes from their distinct trusted adapters', async () => {
+        assert.equal((await request('/1/customer-orders')).status, 401);
+        assert.equal((await request('/2/customer-orders', { user: '11' })).status, 403);
+        assert.equal((await request('/1/customer-orders/301?customerId=1', { user: '13' })).status, 404);
+        assert.equal((await request('/1/customer-orders/301?customerId=2', { user: '11' })).status, 200);
+        assert.equal((await request('/1/merchant-orders', { user: '11' })).status, 403);
+        assert.equal((await request('/1/merchant-orders', { user: '22' })).status, 403);
+        assert.equal((await request('/2/merchant-orders', { user: '20' })).status, 403);
+        assert.equal((await request('/1/merchant-orders', { user: '21' })).status, 200);
+        const body = { expectedStatus: 'fulfilled', status: 'shipped' };
+        assert.equal((await request('/1/merchant-orders/301/status', { user: '21', method: 'PATCH', body })).status, 403);
+        assert.equal((await request('/1/merchant-orders/301/status', { user: '20', method: 'PATCH', body })).status, 200);
+    });
+
+    await suite.test('takes ownership and prices from the cart, then replays without Redis cart access', async () => {
+        await loadFixture(102, 1);
+        const quote = await getQuote();
+        const body = { ...shipping, cartFingerprint: quote.cartFingerprint, items: [{ productId: 201, quantity: 1 }], customerId: 2 };
+        const key = randomUUID();
+        const response = await request(placePath, { user: '11', key, body });
+        assert.equal(response.status, 201);
+        const order = await response.json();
+        assert.equal(order.total, '5.75');
+        assert.equal(order.items[0].productId, 102);
+        assert.equal(order.cartCleanup, 'pending');
+        assert.equal((await cartService.getCart('11', '1')).items.length, 1);
+
+        cartUnavailable = true;
+        try {
+            const replay = await request(placePath, { user: '11', key, body });
+            assert.equal(replay.status, 201);
+            assert.equal((await replay.json()).orderId, order.orderId);
+            assert.equal((await request(placePath, { user: '11', key: randomUUID(), body })).status, 503);
+        } finally {
+            cartUnavailable = false;
+        }
+        assert.equal((await request('/1/customer-orders/' + order.orderId, { user: '11' })).status, 200);
+    });
+
+    await suite.test('changed and failing carts do not trigger destructive cleanup', async () => {
+        await loadFixture(105, 1);
+        assert.equal((await request(quotePath, { method: 'POST', user: '11', server: secondServer })).status, 409);
+        assert.equal(cleanupCalled, 0);
+        await loadFixture(108, 1);
+        const quote = await getQuote(secondServer);
+        safeRevision = 'rev-2';
+        const changed = await request(placePath, {
+            user: '11', key: randomUUID(), server: secondServer,
+            body: { ...shipping, cartFingerprint: quote.cartFingerprint }
+        });
+        assert.equal(changed.status, 409);
+        assert.equal(cleanupCalled, 0);
+
+        const refreshed = await getQuote(secondServer);
+        cleanupMode = 'unavailable';
+        const saved = await request(placePath, {
+            user: '11', key: randomUUID(), server: secondServer,
+            body: { ...shipping, cartFingerprint: refreshed.cartFingerprint }
+        });
+        assert.equal(saved.status, 201);
+        assert.equal((await saved.json()).cartCleanup, 'pending');
+        assert.equal(cleanupCalled, 1);
+        assert.equal((await cartService.getCart('11', '1')).items[0].productId, '108');
+    });
+
+    await suite.test('a revoked session cannot read customer orders', async () => {
+        await sessionService.revokeSession(tokens.get('12').sessionId, '12');
+        assert.equal((await request('/2/customer-orders', { user: '12' })).status, 401);
+    });
+});

@@ -62,6 +62,10 @@ function validateCart(data) {
 
 function validateCheckout(data) {
     validateCart(data);
+    validateShipping(data);
+}
+
+function validateShipping(data) {
     if (
         typeof data.shippingCity !== 'string' ||
         !data.shippingCity.trim() ||
@@ -81,25 +85,26 @@ function validateCheckout(data) {
 const LOCK_ERRORS = new Set(['ER_LOCK_DEADLOCK', 'ER_LOCK_WAIT_TIMEOUT']);
 const MAX_ATTEMPTS = 3;
 
-function getRequest(data, key) {
+function cartFingerprint(items, revision = null) {
+    const products = [...items].sort((a, b) => a.productId - b.productId)
+        .map(({ productId, quantity }) => [productId, quantity]);
+    return createHash('sha256').update(JSON.stringify([products, revision])).digest('hex');
+}
+
+function getRequest(data, key, fingerprint) {
     if (process.env.CHECKOUT_IDEMPOTENCY_ENABLED !== 'true') return null;
     if (typeof key !== 'string' || !/^[A-Za-z0-9._~-]{16,128}$/.test(key)) {
         throw createError('A valid Idempotency-Key header is required');
     }
 
-    const payload = [
-        data.shippingCity.trim(),
-        data.shippingCountry,
-        [...data.items].sort((a, b) => a.productId - b.productId)
-            .map(({ productId, quantity }) => [productId, quantity])
-    ];
+    const payload = [data.shippingCity.trim(), data.shippingCountry, fingerprint];
     const hash = createHash('sha256').update(JSON.stringify(payload)).digest('hex');
     return { key, hash };
 }
 
 async function placeOrder(data, idempotencyKey) {
     validateCheckout(data);
-    const request = getRequest(data, idempotencyKey);
+    const request = getRequest(data, idempotencyKey, cartFingerprint(data.items, data.cartRevision));
 
     for (let attempt = 1; ; attempt++) {
         const state = { retryable: false };
@@ -256,7 +261,8 @@ async function placeOrderAttempt(data, request, state) {
             currency,
             subtotal,
             total: subtotal,
-            items: orderItems
+            items: orderItems,
+            ...(data.cartRevision ? { cartRevision: data.cartRevision } : {})
         };
 
         if (request) await repository.completeRequest(connection, data, request, result);
@@ -309,4 +315,17 @@ async function getQuote(data) {
     }
 }
 
-module.exports = { placeOrder, getQuote };
+async function findCommittedOrder(data, key, fingerprint) {
+    validateShipping(data);
+    if (typeof fingerprint !== 'string' || !/^[a-f0-9]{64}$/.test(fingerprint)) {
+        throw createError('A valid checkout quote is required');
+    }
+    const request = getRequest(data, key, fingerprint);
+    if (!request) return null;
+    const saved = await repository.findRequest(data, request.key);
+    if (!saved) return null;
+    if (saved.request_hash !== request.hash) throw createError('This idempotency key was used for different checkout details', 409);
+    return typeof saved.response_json === 'string' ? JSON.parse(saved.response_json) : saved.response_json;
+}
+
+module.exports = { placeOrder, getQuote, cartFingerprint, findCommittedOrder };

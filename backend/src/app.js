@@ -1,57 +1,41 @@
 const express = require('express');
 const cors = require('cors');
+const { mountOrderIntegration } = require('./features/order-integration/order-integration');
 
-const checkoutRoutes = require(
-    './features/checkout/checkout.routes'
-);
+function createApp(orderDependencies) {
+    const app = express();
+    app.use(cors({ origin: process.env.FRONTEND_ORIGIN || 'http://localhost:5173' }));
+    app.use(express.json());
+    app.get('/api/health', (req, res) => res.json({ status: 'ok', message: 'MarketHub API is running' }));
 
-const app = express();
-
-app.use(cors({
-    origin: 'http://localhost:5173'
-}));
-
-app.use(express.json());
-
-app.get('/api/health', (req, res) => {
-    res.status(200).json({
-        status: 'ok',
-        message: 'MarketHub API is running'
-    });
-});
-
-// Temporary local testing only
-if (process.env.NODE_ENV === 'development') {
-    app.use('/api/checkout', (req, res, next) => {
-        const localAddresses = [
-            '127.0.0.1',
-            '::1',
-            '::ffff:127.0.0.1'
-        ];
-
-        if (!localAddresses.includes(req.socket.remoteAddress)) {
-            return res.sendStatus(403);
+    if (orderDependencies) {
+        app.locals.sessionService = orderDependencies.sessionService;
+        mountOrderIntegration(app, orderDependencies);
+        const { createCartRouter } = require('./routes/cart.routes');
+        app.use('/api/cart', createCartRouter(orderDependencies.cartService));
+        if (orderDependencies.authService) {
+            const { createAuthRouter } = require('./routes/auth.routes');
+            app.use('/api/auth', createAuthRouter(orderDependencies.authService));
         }
-
-        next();
-    }, checkoutRoutes);
-}
-
-
-// Enable only for loopback development until trusted merchant middleware is wired.
-if (process.env.NODE_ENV === 'development' && process.env.ORDERS_DEV_IDENTITY === 'true') {
-    const merchantRoutes = require('./features/merchant-orders/merchant-orders.routes');
-    app.use('/api/merchant-orders', (req, res, next) => {
-        if (!['127.0.0.1', '::1', '::ffff:127.0.0.1'].includes(req.socket.remoteAddress)) {
-            return res.sendStatus(403);
+        if (orderDependencies.profileService) {
+            const { createProfileRouter } = require('./routes/profile.routes');
+            app.use('/api/profile', createProfileRouter(orderDependencies.profileService));
         }
-        req.orderActor = {
-            role: 'merchant',
-            tenantId: Number(req.get('X-Dev-Tenant-Id')),
-            storeId: Number(req.get('X-Dev-Store-Id'))
+    } else if (process.env.NODE_ENV === 'development' && process.env.ORDERS_DEV_IDENTITY === 'true') {
+        const loopback = (req, res, next) => {
+            if (!['127.0.0.1', '::1', '::ffff:127.0.0.1'].includes(req.socket.remoteAddress)) return res.sendStatus(403);
+            next();
         };
-        next();
-    }, merchantRoutes);
+        app.use('/api/checkout', loopback, require('./features/checkout/checkout.routes'));
+        app.use('/api/customer-orders', loopback, require('./features/customer-orders/orders.routes'));
+        app.use('/api/merchant-orders', loopback, (req, res, next) => {
+            req.orderActor = { role: 'merchant', tenantId: Number(req.get('X-Dev-Tenant-Id')), storeId: Number(req.get('X-Dev-Store-Id')) };
+            next();
+        }, require('./features/merchant-orders/merchant-orders.routes'));
+    }
+
+    return app;
 }
 
-module.exports = app;
+module.exports = createApp();
+module.exports.createApp = createApp;
