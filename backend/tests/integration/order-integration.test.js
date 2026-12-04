@@ -137,7 +137,7 @@ test('Bana auth and cart contracts scope order operations', async (suite) => {
                 ...(body ? { 'Content-Type': 'application/json' } : {}),
                 ...(key ? { 'Idempotency-Key': key } : {})
             },
-            body: body && JSON.stringify(body)
+            body: body && JSON.stringify(path.endsWith('/checkout') ? { payment: { method: 'cod' }, ...body } : body)
         });
     }
     const quotePath = '/1/checkout/quote';

@@ -118,11 +118,17 @@ function mountOrderIntegration(app, dependencies) {
     app.post(prefix + '/checkout', ...customerAuth, endpoint(async (req) => {
         const key = requireOrderKey(req);
         const scope = await customerScope(req);
-        const data = { ...scope, shippingCity: req.body?.shippingCity, shippingCountry: req.body?.shippingCountry };
+        const data = {
+            ...scope,
+            shippingCity: req.body?.shippingCity,
+            shippingCountry: req.body?.shippingCountry,
+            payment: req.body?.payment
+        };
         const fingerprint = req.body?.cartFingerprint;
         let result = await checkout.findCommittedOrder(data, key, fingerprint);
 
         if (!result) {
+            if (data.payment === undefined) throw apiError('Choose a payment method', 400);
             try {
                 const cart = await getCart(req, scope);
                 if (checkout.cartFingerprint(cart.items, cart.cartRevision) !== fingerprint) {

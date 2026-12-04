@@ -1,5 +1,7 @@
 const repository = require('./checkout.repository');
 const { mutateStock } = require('../inventory/stock-mutation');
+const { getPaymentMethod, preparePayment } = require('../payments/payment.service');
+const payments = require('../payments/payment.repository');
 const { createHash, randomBytes, randomInt } = require('node:crypto');
 const { setTimeout: delay } = require('node:timers/promises');
 
@@ -98,12 +100,17 @@ function getRequest(data, key, fingerprint) {
     }
 
     const payload = [data.shippingCity.trim(), data.shippingCountry, fingerprint];
+    const method = getPaymentMethod(data.payment);
+    if (method) payload.push(method);
     const hash = createHash('sha256').update(JSON.stringify(payload)).digest('hex');
     return { key, hash };
 }
 
 async function placeOrder(data, idempotencyKey) {
     validateCheckout(data);
+    if (getPaymentMethod(data.payment) && process.env.CHECKOUT_IDEMPOTENCY_ENABLED !== 'true') {
+        throw createError('Payment checkout requires idempotency to be enabled', 503);
+    }
     const request = getRequest(data, idempotencyKey, cartFingerprint(data.items, data.cartRevision));
 
     for (let attempt = 1; ; attempt++) {
@@ -166,6 +173,7 @@ async function placeOrderAttempt(data, request, state) {
         if (!store) throw createError('Store not found', 404);
         const { currency } = store;
 
+        const payment = preparePayment(data.payment);
         let subtotalCents = 0;
         const orderItems = [];
 
@@ -254,6 +262,10 @@ async function placeOrderAttempt(data, request, state) {
             });
         }
 
+        if (payment) {
+            await payments.createCheckoutPayment(connection, { orderId, tenantId, currency, total: subtotal }, payment);
+        }
+
         const result = {
             orderId,
             orderNumber,
@@ -262,6 +274,12 @@ async function placeOrderAttempt(data, request, state) {
             subtotal,
             total: subtotal,
             items: orderItems,
+            ...(payment ? { payment: {
+                method: getPaymentMethod(data.payment),
+                status: payment.status === 'captured' ? 'paid' : payment.status,
+                amount: subtotal,
+                currency
+            } } : {}),
             ...(data.cartRevision ? { cartRevision: data.cartRevision } : {})
         };
 
