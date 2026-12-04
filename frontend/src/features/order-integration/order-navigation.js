@@ -10,3 +10,9 @@ export function orderSearch(storeId, orderId) {
   if (orderId) query.set('orderId', orderId)
   return '?' + query
 }
+
+export function storefrontCartPath(storeId) {
+  const search = orderSearch(storeId)
+  if (!orderStore(search)) throw new RangeError('Invalid storefront store ID')
+  return '/cart' + search
+}

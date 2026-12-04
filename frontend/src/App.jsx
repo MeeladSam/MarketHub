@@ -40,7 +40,7 @@ function StoreCart({ token, navigate }) {
 
     const id = input.trim()
 
-    if (!/^[1-9]\d{0,19}$/.test(id)) {
+    if (!orderStore(orderSearch(id))) {
       setError('Invalid store ID.')
       return
     }
@@ -147,7 +147,7 @@ function MarketHubApp() {
   }
 
   function handleLoginSuccess(loggedInUser) {
-    if (orderPages.includes(page)) return
+    if (orderPages.includes(page) || (page === 'cart' && orderStore())) return
     if (
       loggedInUser.role === 'admin' &&
       accountManagementEnabled
