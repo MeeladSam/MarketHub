@@ -1,5 +1,6 @@
 import { orderProgress } from './order-progress.js'
-import { paymentStatusLabel } from '../checkout/payment-labels.js'
+import { orderLabel } from '../../components/orders/order-display.js'
+import './orders.css'
 
 export default function OrderProgress({ order }) {
   return (
@@ -7,9 +8,7 @@ export default function OrderProgress({ order }) {
       <h3 id="order-progress-title">Order progress</h3>
       <ol className="order-progress">
         {orderProgress(order).map(({ status, current, complete }) => (
-          <li key={status} aria-current={current ? 'step' : undefined} data-complete={complete}>
-            {paymentStatusLabel(status)}
-          </li>
+          <li key={status} aria-current={current ? 'step' : undefined} data-complete={complete}>{orderLabel(status)}</li>
         ))}
       </ol>
     </section>

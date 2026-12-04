@@ -1,13 +1,12 @@
-import { money } from './checkout-api.js'
-import { paymentMethodLabel, paymentStatusLabel } from './payment-labels.js'
+import { StatusBadge } from '../../components/orders/OrderUi.jsx'
+import { orderMoney, orderPaymentMethod } from '../../components/orders/order-display.js'
 
 export default function PaymentSummary({ payment }) {
-  if (!payment) return <p>Payment details unavailable.</p>
   return (
-    <dl className="mh-order-costs">
-      <div><dt>Payment method</dt><dd>{paymentMethodLabel(payment.method)}</dd></div>
-      <div><dt>Payment status</dt><dd>{paymentStatusLabel(payment.status)}</dd></div>
-      {payment.amount && <div><dt>Payment amount</dt><dd>{money(payment.amount, payment.currency)}</dd></div>}
+    <dl className="mh-order-meta">
+      <div><dt>Payment method</dt><dd>{orderPaymentMethod(payment?.method)}</dd></div>
+      <div><dt>Payment status</dt><dd><StatusBadge status={payment?.status} /></dd></div>
+      {payment?.amount && <div><dt>Payment amount</dt><dd>{orderMoney(payment.amount, payment.currency)}</dd></div>}
     </dl>
   )
 }
