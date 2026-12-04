@@ -3,9 +3,15 @@ import heroImg from './assets/hero.png'
 import reactLogo from './assets/react.svg'
 import viteLogo from './assets/vite.svg'
 import './App.css'
+import DevelopmentCheckout from './features/checkout/DevelopmentCheckout.jsx'
+import './styles/theme.css'
 
 function App() {
   const [count, setCount] = useState(0)
+
+  if (import.meta.env.DEV && ['/checkout', '/order-confirmation'].includes(window.location.pathname)) {
+    return <DevelopmentCheckout />
+  }
 
   return (
     <>

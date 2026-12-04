@@ -1,0 +1,28 @@
+import { money } from './checkout-api.js'
+import './checkout.css'
+
+export default function OrderConfirmation({ order, historyPath = '/customer-orders' }) {
+  return (
+    <main className="mh-order-page">
+      <h1>{order ? 'Order received' : 'Order confirmation'}</h1>
+      {order ? (
+        <section className="mh-order-panel">
+          <p>Order {order.orderNumber} is {order.status}.</p>
+          {order.cartCleanup === 'pending' && <p role="status">Your order is saved. The cart could not be updated yet.</p>}
+          <ul className="mh-order-lines">
+            {order.items.map((item) => (
+              <li key={item.productId}>
+                <span>{item.title || 'Product ' + item.productId} × {item.quantity}</span>
+                <span>{money(item.lineTotal, order.currency)}</span>
+              </li>
+            ))}
+          </ul>
+          <dl className="mh-order-costs">
+            <div><dt>Total ({order.currency})</dt><dd>{money(order.total, order.currency)}</dd></div>
+          </dl>
+        </section>
+      ) : <p>Open your order history to view your placed orders.</p>}
+      <a href={historyPath}>View customer orders</a>
+    </main>
+  )
+}
