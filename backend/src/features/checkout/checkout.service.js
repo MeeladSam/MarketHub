@@ -1,4 +1,5 @@
 const repository = require('./checkout.repository');
+const { mutateStock } = require('../inventory/stock-mutation');
 const { randomBytes } = require('node:crypto');
 
 function createError(message, statusCode = 400) {
@@ -183,17 +184,14 @@ async function placeOrder(data) {
                 { ...item, orderId }
             );
 
-            const updated = await repository.decreaseStock(
-                connection,
+            await mutateStock(connection, {
                 tenantId,
                 storeId,
-                item.productId,
-                item.quantity
-            );
-
-            if (!updated) {
-                throw createError('Stock update failed', 409);
-            }
+                productId: item.productId,
+                quantityChange: -item.quantity,
+                reason: `Checkout order ${orderId}`,
+                requireActive: true
+            });
         }
 
         await connection.commit();

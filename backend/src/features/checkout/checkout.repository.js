@@ -84,27 +84,10 @@ async function createOrderItem(connection, item) {
     );
 }
 
-async function decreaseStock(
-    connection, tenantId, storeId, productId, quantity
-) {
-    const [result] = await connection.execute(
-        `UPDATE products
-         SET stock_qty = stock_qty - ?
-         WHERE tenant_id = ?
-           AND store_id = ?
-           AND id = ?
-           AND stock_qty >= ?`,
-        [quantity, tenantId, storeId, productId, quantity]
-    );
-
-    return result.affectedRows === 1;
-}
-
 module.exports = {
     getConnection,
     getCustomer,
     lockProduct,
     createOrder,
-    createOrderItem,
-    decreaseStock
+    createOrderItem
 };
