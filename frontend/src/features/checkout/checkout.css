@@ -42,3 +42,11 @@
 @media (max-width: 42rem) {
   .mh-checkout-layout { grid-template-columns: 1fr; }
 }
+
+.mh-payment-fields { margin: 1.25rem 0 0; padding: 0.9rem; border: 1px solid var(--line, #e2e8f0); border-radius: var(--radius-sm, 8px); min-width: 0; }
+.mh-payment-fields legend { padding: 0 0.3rem; font-weight: 600; }
+.mh-order-panel .mh-payment-choice { display: flex; align-items: center; gap: 0.55rem; }
+.mh-payment-choice input { margin: 0; }
+.mh-demo-card input { width: 100%; }
+.mh-demo-actions, .mh-demo-expiry { display: flex; flex-wrap: wrap; gap: 0.55rem; }
+.mh-demo-expiry > div { flex: 1 1 8rem; }

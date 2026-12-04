@@ -19,8 +19,9 @@ async function request(url, body, options) {
 export function checkoutApi(context = {}, base = '/api/checkout', token) {
   return {
     quote: (signal) => request(base + '/quote', context, { signal, token }),
-    place: (shipping, key, quote) => request(base, {
+    place: (shipping, key, quote, payment) => request(base, {
       ...context, ...shipping,
+      ...(payment ? { payment } : {}),
       ...(quote?.cartFingerprint ? { cartFingerprint: quote.cartFingerprint } : {}),
     }, { key, token }),
   }

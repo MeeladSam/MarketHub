@@ -1,4 +1,5 @@
 import { money } from './checkout-api.js'
+import PaymentSummary from './PaymentSummary.jsx'
 import './checkout.css'
 
 export default function OrderConfirmation({ order, onHistory, historyPath = '/customer-orders' }) {
@@ -7,7 +8,9 @@ export default function OrderConfirmation({ order, onHistory, historyPath = '/cu
       <h1>{order ? 'Order received' : 'Order confirmation'}</h1>
       {order ? (
         <section className="mh-order-panel">
-          <p>Order {order.orderNumber} is {order.status}.</p>
+          <p>Order {order.orderNumber}</p>
+          <p>Order status: {order.status}</p>
+          <PaymentSummary payment={order.payment} />
           {order.cartCleanup === 'pending' && <p role="status">Your order is saved. The cart could not be updated yet.</p>}
           <ul className="mh-order-lines">
             {order.items.map((item) => (

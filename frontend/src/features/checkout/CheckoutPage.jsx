@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { getCheckoutKey, money } from './checkout-api.js'
+import { makePayment } from './mock-payment.js'
+import PaymentFields from './PaymentFields.jsx'
 import './checkout.css'
 
 export default function CheckoutPage({ api, contextKey, onPlaced, onBack, quotePath = '/cart' }) {
@@ -7,6 +9,7 @@ export default function CheckoutPage({ api, contextKey, onPlaced, onBack, quoteP
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(true)
   const [pending, setPending] = useState(false)
+  const [method, setMethod] = useState('')
   const inFlight = useRef(false)
 
   useEffect(() => {
@@ -31,8 +34,12 @@ export default function CheckoutPage({ api, contextKey, onPlaced, onBack, quoteP
       shippingCountry: String(fields.get('country')).trim().toUpperCase(),
     }
     try {
-      const request = await getCheckoutKey([contextKey, quote.cartFingerprint || quote.items.map(({ productId, quantity }) => [productId, quantity])], shipping)
-      const order = await api.place(shipping, request.key, quote)
+      const card = Object.fromEntries(['holder', 'number', 'expiration', 'cvv'].map((name) =>
+        [name, String(fields.get('demo-' + name) ?? '')]))
+      const payment = makePayment(method, card)
+      const context = [contextKey, quote.cartFingerprint || quote.items.map(({ productId, quantity }) => [productId, quantity]), method]
+      const request = await getCheckoutKey(context, shipping)
+      const order = await api.place(shipping, request.key, quote, payment)
       onPlaced({ ...order, items: order.items.map((item) => ({ ...item, title: quote.items.find((line) => line.productId === item.productId)?.title })) })
       request.clear()
     } catch (cause) {
@@ -57,6 +64,7 @@ export default function CheckoutPage({ api, contextKey, onPlaced, onBack, quoteP
             <input id="checkout-city" name="city" autoComplete="address-level2" maxLength={80} required disabled={pending} />
             <label htmlFor="checkout-country">Country code</label>
             <input id="checkout-country" name="country" autoComplete="country" placeholder="PS" pattern="[A-Za-z]{2}" maxLength={2} required disabled={pending} />
+            <PaymentFields method={method} onMethodChange={setMethod} disabled={pending} />
             <button type="submit" disabled={pending}>{pending ? 'Placing order…' : 'Place order'}</button>
           </form>
           <section className="mh-order-panel" aria-labelledby="summary-heading">
