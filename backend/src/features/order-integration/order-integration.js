@@ -48,7 +48,9 @@ function requireOrderKey(req) {
 }
 
 function cleanUpCartIfSafe(cartCleanup, scope, accountId, result) {
-    if (!cartCleanup) return Promise.resolve('pending');
+    if (!cartCleanup || typeof result.cartRevision !== 'string' || !result.cartRevision) {
+        return Promise.resolve('pending');
+    }
     return Promise.resolve().then(() => cartCleanup.removePurchasedIfUnchanged({
         storeId: scope.storeId,
         accountId,
