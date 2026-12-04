@@ -16,7 +16,6 @@ test('uses requested page size and status and parses a confirmation link', async
     assert.equal(seen[0].url.searchParams.get('page'), '2');
     assert.equal(seen[0].url.searchParams.get('status'), 'shipped');
     assert.equal(seen[0].url.searchParams.has('customerId'), false);
-    assert.equal(seen[0].options.credentials, 'include');
     assert.match(seen[1].url.pathname, /\/301$/);
     assert.equal(historyOrderId('?orderId=-1'), null);
 });

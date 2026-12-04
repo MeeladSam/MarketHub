@@ -3,7 +3,7 @@ const baseUrl = import.meta.env?.VITE_API_URL || 'http://localhost:5000'
 export function merchantOrdersApi(devScope, path = '/api/merchant-orders', token) {
   async function call(suffix, { method = 'GET', body, signal } = {}) {
     const response = await fetch(baseUrl + path + suffix, {
-      method, credentials: 'include', signal,
+      method, signal,
       headers: {
         ...(token ? { Authorization: 'Bearer ' + token } : {}),
         ...(devScope ? { 'X-Dev-Tenant-Id': devScope.tenantId, 'X-Dev-Store-Id': devScope.storeId } : {}),

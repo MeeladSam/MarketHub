@@ -5,7 +5,6 @@ export function customerOrdersApi(scope, path = '/api/customer-orders', token) {
         const query = new URLSearchParams({ ...scope, ...params });
         const response = await fetch(baseUrl + path + suffix + '?' + query, {
             signal,
-            credentials: 'include',
             headers: token ? { Authorization: 'Bearer ' + token } : {}
         });
         const data = await response.json().catch(() => ({}));

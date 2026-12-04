@@ -3,7 +3,6 @@ const baseUrl = import.meta.env?.VITE_API_URL || 'http://localhost:5000'
 async function request(url, body, options) {
   const response = await fetch(baseUrl + url, {
     method: 'POST',
-    credentials: 'include',
     signal: options.signal,
     headers: {
       'Content-Type': 'application/json',
