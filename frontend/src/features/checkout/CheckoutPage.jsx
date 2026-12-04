@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { getCheckoutKey, money } from './checkout-api.js'
 import './checkout.css'
 
-export default function CheckoutPage({ api, contextKey, onPlaced, quotePath = '/cart' }) {
+export default function CheckoutPage({ api, contextKey, onPlaced, onBack, quotePath = '/cart' }) {
   const [quote, setQuote] = useState(null)
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(true)
@@ -31,9 +31,9 @@ export default function CheckoutPage({ api, contextKey, onPlaced, quotePath = '/
       shippingCountry: String(fields.get('country')).trim().toUpperCase(),
     }
     try {
-      const request = await getCheckoutKey([contextKey, quote.items.map(({ productId, quantity }) => [productId, quantity])], shipping)
-      const order = await api.place(shipping, request.key)
-      onPlaced(order)
+      const request = await getCheckoutKey([contextKey, quote.cartFingerprint || quote.items.map(({ productId, quantity }) => [productId, quantity])], shipping)
+      const order = await api.place(shipping, request.key, quote)
+      onPlaced({ ...order, items: order.items.map((item) => ({ ...item, title: quote.items.find((line) => line.productId === item.productId)?.title })) })
       request.clear()
     } catch (cause) {
       setError(cause.message)
@@ -45,7 +45,7 @@ export default function CheckoutPage({ api, contextKey, onPlaced, quotePath = '/
 
   return (
     <main className="mh-order-page">
-      <a href={quotePath}>← Back to cart</a>
+      {onBack ? <button type="button" onClick={onBack}>Back to cart</button> : <a href={quotePath}>Back to cart</a>}
       <h1>Checkout</h1>
       {loading && <p role="status">Checking items and prices…</p>}
       {error && <p className="mh-order-error" role="alert">{error}</p>}

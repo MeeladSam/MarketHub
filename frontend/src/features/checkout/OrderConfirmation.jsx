@@ -1,7 +1,7 @@
 import { money } from './checkout-api.js'
 import './checkout.css'
 
-export default function OrderConfirmation({ order, historyPath = '/customer-orders' }) {
+export default function OrderConfirmation({ order, onHistory, historyPath = '/customer-orders' }) {
   return (
     <main className="mh-order-page">
       <h1>{order ? 'Order received' : 'Order confirmation'}</h1>
@@ -22,7 +22,7 @@ export default function OrderConfirmation({ order, historyPath = '/customer-orde
           </dl>
         </section>
       ) : <p>Open your order history to view your placed orders.</p>}
-      <a href={historyPath}>View customer orders</a>
+      {onHistory ? <button type="button" onClick={onHistory}>View customer orders</button> : <a href={historyPath}>View customer orders</a>}
     </main>
   )
 }

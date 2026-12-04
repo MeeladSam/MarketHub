@@ -7,6 +7,7 @@ async function request(url, body, options) {
     signal: options.signal,
     headers: {
       'Content-Type': 'application/json',
+      ...(options.token ? { Authorization: 'Bearer ' + options.token } : {}),
       ...(options.key ? { 'Idempotency-Key': options.key } : {}),
     },
     body: JSON.stringify(body),
@@ -16,10 +17,13 @@ async function request(url, body, options) {
   return data
 }
 
-export function checkoutApi(context = {}, base = '/api/checkout') {
+export function checkoutApi(context = {}, base = '/api/checkout', token) {
   return {
-    quote: (signal) => request(base + '/quote', context, { signal }),
-    place: (shipping, key) => request(base, { ...context, ...shipping }, { key }),
+    quote: (signal) => request(base + '/quote', context, { signal, token }),
+    place: (shipping, key, quote) => request(base, {
+      ...context, ...shipping,
+      ...(quote?.cartFingerprint ? { cartFingerprint: quote.cartFingerprint } : {}),
+    }, { key, token }),
   }
 }
 
