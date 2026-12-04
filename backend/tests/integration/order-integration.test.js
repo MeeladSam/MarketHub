@@ -78,6 +78,7 @@ test('Bana auth and cart contracts scope order operations', async (suite) => {
     }
 
     let cleanupCalled = 0;
+    const cleanupReceipts = new Set();
     let safeRevision = 'rev-1';
     let cleanupMode = 'changed';
     const dependencies = {
@@ -91,11 +92,18 @@ test('Bana auth and cart contracts scope order operations', async (suite) => {
         async getSnapshot(account, store) {
             return { ...await cartService.getCart(account, store), revision: safeRevision };
         },
-        async removePurchasedIfUnchanged({ revision, items }) {
+        async removePurchasedIfUnchanged({ orderId, revision, items }) {
             cleanupCalled++;
             assert.equal(items.length, 1);
             if (cleanupMode === 'unavailable') throw new Error('Simulated post-commit Redis failure');
-            return revision === safeRevision && cleanupMode === 'unchanged';
+            if (cleanupReceipts.has(orderId)) return true;
+            if (revision !== safeRevision || cleanupMode !== 'unchanged') return false;
+            const [committed] = await pool.execute('SELECT id FROM orders WHERE id = ?', [orderId]);
+            assert.equal(committed.length, 1);
+            if (redis) await cartRepository.removeItem('1', '11', items[0].productId);
+            else memoryCarts.delete('1:11');
+            cleanupReceipts.add(orderId);
+            return true;
         }
     };
     async function serverFor(options) {
@@ -173,6 +181,10 @@ test('Bana auth and cart contracts scope order operations', async (suite) => {
             const replay = await request(placePath, { user: '11', key, body });
             assert.equal(replay.status, 201);
             assert.equal((await replay.json()).orderId, order.orderId);
+            const withoutRevision = await request(placePath, { user: '11', key, body, server: secondServer });
+            assert.equal(withoutRevision.status, 201);
+            assert.equal((await withoutRevision.json()).cartCleanup, 'pending');
+            assert.equal(cleanupCalled, 0);
             assert.equal((await request(placePath, { user: '11', key: randomUUID(), body })).status, 503);
         } finally {
             cartUnavailable = false;
@@ -204,6 +216,27 @@ test('Bana auth and cart contracts scope order operations', async (suite) => {
         assert.equal((await saved.json()).cartCleanup, 'pending');
         assert.equal(cleanupCalled, 1);
         assert.equal((await cartService.getCart('11', '1')).items[0].productId, '108');
+    });
+
+    await suite.test('a versioned adapter sees a committed order and preserves later cart additions on replay', async () => {
+        await loadFixture(107, 1);
+        cleanupMode = 'unchanged';
+        safeRevision = 'rev-3';
+        const quote = await getQuote(secondServer);
+        const key = randomUUID();
+        const body = { ...shipping, cartFingerprint: quote.cartFingerprint };
+        const response = await request(placePath, { user: '11', key, body, server: secondServer });
+        assert.equal(response.status, 201);
+        const initial = await response.json();
+        assert.equal(initial.cartCleanup, 'complete');
+        assert.deepEqual((await cartService.getCart('11', '1')).items, []);
+
+        await loadFixture(107, 1);
+        safeRevision = 'rev-4';
+        const replay = await request(placePath, { user: '11', key, body, server: secondServer });
+        assert.equal(replay.status, 201);
+        assert.equal((await replay.json()).orderId, initial.orderId);
+        assert.deepEqual((await cartService.getCart('11', '1')).items, [{ productId: '107', quantity: 1 }]);
     });
 
     await suite.test('a revoked session cannot read customer orders', async () => {
