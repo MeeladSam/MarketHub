@@ -1,9 +1,11 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import PaymentSummary from '../checkout/PaymentSummary.jsx'
+import { paymentMethodLabel, paymentStatusLabel } from '../checkout/payment-labels.js'
 import { money } from '../checkout/checkout-api.js'
 import '../checkout/checkout.css'
 import './merchant-orders.css'
 
-const statuses = ['pending', 'paid', 'fulfilled', 'shipped', 'delivered', 'cancelled', 'refunded']
+const statuses = ['pending', 'confirmed', 'processing', 'paid', 'fulfilled', 'shipped', 'delivered', 'cancelled', 'refunded']
 
 export default function MerchantOrdersPage({ api }) {
   const [page, setPage] = useState(1)
@@ -15,6 +17,8 @@ export default function MerchantOrdersPage({ api }) {
   const [detailError, setDetailError] = useState('')
   const [revision, refresh] = useState(0)
   const [saving, setSaving] = useState(false)
+  const [cashCollected, setCashCollected] = useState(false)
+  const inFlight = useRef(false)
 
   useEffect(() => {
     const controller = new AbortController()
@@ -40,16 +44,19 @@ export default function MerchantOrdersPage({ api }) {
   }
 
   function select(id) {
+    setCashCollected(false)
     setDetailError('')
     setDetails(null)
     setSelected(id)
   }
 
   async function advance() {
+    if (inFlight.current || (details.requiresCashConfirmation && !cashCollected)) return
+    inFlight.current = true
     setSaving(true)
     setDetailError('')
     try {
-      setDetails(await api.transition(details.id, details.status, details.nextStatus))
+      setDetails(await api.transition(details.id, details.status, details.nextStatus, details.requiresCashConfirmation && cashCollected))
       refresh((value) => value + 1)
     } catch (cause) {
       setDetailError(cause.message)
@@ -58,6 +65,8 @@ export default function MerchantOrdersPage({ api }) {
         refresh((value) => value + 1)
       }
     } finally {
+      inFlight.current = false
+      setCashCollected(false)
       setSaving(false)
     }
   }
@@ -81,11 +90,13 @@ export default function MerchantOrdersPage({ api }) {
         {list?.orders.length > 0 && (
           <div className="mh-orders-table">
             <table>
-              <thead><tr><th>Order</th><th>Status</th><th>Placed</th><th>Total</th></tr></thead>
+              <thead><tr><th>Order</th><th>Order status</th><th>Payment status</th><th>Payment method</th><th>Placed</th><th>Total</th></tr></thead>
               <tbody>{list.orders.map((order) => (
                 <tr key={order.id}>
                   <td><button type="button" disabled={saving || selected === order.id} onClick={() => select(order.id)}>{order.order_number}</button></td>
-                  <td>{order.status}</td>
+                  <td>{paymentStatusLabel(order.status)}</td>
+                  <td>{paymentStatusLabel(order.payment?.status)}</td>
+                  <td>{paymentMethodLabel(order.payment?.method)}</td>
                   <td>{new Date(order.created_at).toLocaleDateString()}</td>
                   <td>{money(order.total, order.currency)}</td>
                 </tr>
@@ -105,7 +116,9 @@ export default function MerchantOrdersPage({ api }) {
           {detailError && <p className="mh-order-error" role="alert">{detailError}</p>}
           {!details && !detailError && <p role="status">Loading details…</p>}
           {details && <>
-            <p>{details.order_number} · {details.status}</p>
+            <p>{details.order_number}</p>
+            <p>Order status: {paymentStatusLabel(details.status)}</p>
+            <PaymentSummary payment={details.payment} />
             <p>{details.first_name} {details.last_name} · {[details.shipping_city, details.shipping_country].filter(Boolean).join(', ')}</p>
             <ul className="mh-order-lines">
               {details.items.map((item) => (
@@ -116,7 +129,13 @@ export default function MerchantOrdersPage({ api }) {
               ))}
             </ul>
             <dl className="mh-order-costs"><div><dt>Total</dt><dd>{money(details.total, details.currency)}</dd></div></dl>
-            {details.nextStatus && <button type="button" onClick={advance} disabled={saving}>
+            {details.requiresCashConfirmation && (
+              <label className="mh-cash-confirmation">
+                <input type="checkbox" checked={cashCollected} disabled={saving} onChange={(event) => setCashCollected(event.target.checked)} />
+                Cash collected
+              </label>
+            )}
+            {details.nextStatus && <button type="button" onClick={advance} disabled={saving || (details.requiresCashConfirmation && !cashCollected)}>
               {saving ? 'Saving…' : 'Mark as ' + details.nextStatus}
             </button>}
           </>}

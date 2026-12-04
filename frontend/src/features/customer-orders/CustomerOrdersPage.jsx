@@ -1,9 +1,12 @@
 import { useEffect, useState } from 'react';
 import OrderDetails from './OrderDetails';
+import { paymentMethodLabel, paymentStatusLabel } from '../checkout/payment-labels.js';
 import './orders.css';
 
 const statuses = [
     'pending',
+    'confirmed',
+    'processing',
     'paid',
     'fulfilled',
     'shipped',
@@ -91,7 +94,9 @@ export default function CustomerOrdersPage({ api, initialOrderId = null }) {
                             <tr>
                                 <th>Order Number</th>
                                 <th>Date</th>
-                                <th>Status</th>
+                                <th>Order status</th>
+                                <th>Payment status</th>
+                                <th>Payment method</th>
                                 <th>Items</th>
                                 <th>Total</th>
                                 <th>Action</th>
@@ -112,6 +117,8 @@ export default function CustomerOrdersPage({ api, initialOrderId = null }) {
                                             {order.status}
                                         </span>
                                     </td>
+                                    <td>{paymentStatusLabel(order.payment?.status)}</td>
+                                    <td>{paymentMethodLabel(order.payment?.method)}</td>
                                     <td>{order.item_count}</td>
                                     <td>
                                         {order.total} {order.currency}

@@ -38,6 +38,10 @@ test('mock payment and COD commit with their checkout order', async (suite) => {
             provider: 'card', status: 'captured', amount: '7.25', currency: 'SAR', provider_ref: null
         }]);
         assert.deepEqual(await state(111), { stock: 9, items: 1, movements: 1, updates: 1 });
+        await assert.rejects(query(
+            "INSERT INTO payments (tenant_id, order_id, provider, status, amount, currency, created_at, checkout_order_id) VALUES (1, ?, 'card', 'captured', 7.25, 'SAR', NOW(), ?)",
+            [first.orderId, first.orderId]
+        ), { code: 'ER_DUP_ENTRY' });
         await assert.rejects(place(111, cod, key), { statusCode: 409 });
         const receipt = (await query('SELECT response_json FROM checkout_requests WHERE order_id=?', [first.orderId]))[0];
         assert.doesNotMatch(JSON.stringify(receipt), /4242424242424242|DEMO CUSTOMER|"cvv"|"expiration"/);
@@ -105,5 +109,8 @@ test('mock payment and COD commit with their checkout order', async (suite) => {
             { provider: 'card', status: 'captured', checkout_order_id: null }
         ]);
         assert.deepEqual(await query('SELECT status FROM orders WHERE id=241'), [{ status: 'paid' }]);
+        await assert.rejects(query(
+            "INSERT INTO payments (tenant_id, order_id, provider, status, amount, currency, created_at, checkout_order_id) VALUES (1, 241, 'cod', 'unpaid', 8.00, 'SAR', NOW(), 240)"
+        ), { code: 'ER_CHECK_CONSTRAINT_VIOLATED' });
     });
 });

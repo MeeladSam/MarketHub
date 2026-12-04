@@ -160,7 +160,16 @@ function mountOrderIntegration(app, dependencies) {
         try {
             const storeId = selectedStore(req);
             const scope = orderScope(await findStoreScope(storeId), storeId);
-            req.orderActor = { ...scope, role: 'merchant' };
+            let fulfillmentAllowed = req.tenant.permission === 'orders:fulfill';
+            if (!fulfillmentAllowed && req.method === 'GET' && req.params.orderId) {
+                try {
+                    const grant = await tenantService.authorize(req.account.id, String(storeId), 'orders:fulfill');
+                    fulfillmentAllowed = grant.permission === 'orders:fulfill';
+                } catch (error) {
+                    if (error.statusCode !== 401 && error.statusCode !== 403) throw error;
+                }
+            }
+            req.orderActor = { ...scope, role: 'merchant', fulfillmentAllowed };
             return next();
         } catch (error) {
             return res.status(error.statusCode || 500).json({ message: error.statusCode ? error.message : 'Internal server error' });

@@ -1,4 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
+import PaymentSummary from '../checkout/PaymentSummary.jsx';
+import { paymentStatusLabel } from '../checkout/payment-labels.js';
+import OrderProgress from './OrderProgress.jsx';
 
 export default function OrderDetails({ api, orderId, onClose }) {
     const [order, setOrder] = useState(null);
@@ -36,11 +39,14 @@ export default function OrderDetails({ api, orderId, onClose }) {
                     <>
                         <div className="order-information">
                             <p><strong>Order:</strong> {order.order_number}</p>
-                            <p><strong>Status:</strong> {order.status}</p>
+                            <p><strong>Order status:</strong> {paymentStatusLabel(order.status)}</p>
+                            <p><strong>Placed:</strong> {new Date(order.created_at).toLocaleDateString()}</p>
                             <p><strong>City:</strong> {order.shipping_city}</p>
                             <p><strong>Country:</strong> {order.shipping_country}</p>
                         </div>
 
+                        <PaymentSummary payment={order.payment} />
+                        <OrderProgress order={order} />
                         <div className="orders-table-wrapper">
                             <table className="orders-table">
                                 <thead>

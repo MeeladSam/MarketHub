@@ -12,8 +12,12 @@ The application composition root can install the routes using the existing depen
 All routes require the existing Bearer token. The store route parameter is a selection checked by the trusted service. Scope and prices are server-side.
 
 - `POST /api/stores/:storeId/checkout/quote` requires no checkout body. It returns current server prices and a cart fingerprint.
-- `POST /api/stores/:storeId/checkout` requires `Idempotency-Key` and `{ shippingCity, shippingCountry, cartFingerprint }`. It books the quoted product set once per key, and an already committed result can be replayed without reading the cart. Refresh the quote on a stale-cart 409. Enable `CHECKOUT_IDEMPOTENCY_ENABLED=true` only after approving and applying the proposed migration.
+- `POST /api/stores/:storeId/checkout` requires `Idempotency-Key` and `{ shippingCity, shippingCountry, cartFingerprint, payment }`. It books the quoted product set once per key, and an already committed result can be replayed without reading the cart. Refresh the quote on a stale-cart 409. Enable `CHECKOUT_IDEMPOTENCY_ENABLED=true` only after approving and applying the proposed migration.
 - `GET /api/stores/:storeId/customer-orders[/:orderId]`.
 - `GET /api/stores/:storeId/merchant-orders[/:orderId]` and `PATCH /api/stores/:storeId/merchant-orders/:orderId/status` with `{ expectedStatus, status }`.
 
 Redis and MySQL are separate. Cleanup runs only after MySQL commit and a failure leaves the order saved. Unconfigured application instances expose no authenticated order routes.
+
+Payment checkout requires proposed migrations 003 and 004 plus the existing inventory/outbox migrations. For COD, send `payment: { method: "cod" }`. For the mock card path send `payment: { method: "mock_card", card: { holder, number, expiration, cvv } }` using demo data only. The approved fixture is `4242424242424242` and the declined fixture is `4000000000000002`. The expiry is MM/YY in a current or future month and the demo CVV is 3 or 4 digits. An initial checkout returns a payment summary and keeps order status pending. The scoped receipt supports replay without charging again.
+
+New orders progress pending → confirmed → processing → shipped → delivered. The existing `orders:fulfill` grant controls status changes. For COD delivery, send `{ expectedStatus: "shipped", status: "delivered", cashCollected: true }` only after actual collection. Order and payment are updated in the same MySQL transaction. Legacy orders retain their existing workflow and payment records.

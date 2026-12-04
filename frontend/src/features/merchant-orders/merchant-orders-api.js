@@ -23,8 +23,8 @@ export function merchantOrdersApi(devScope, path = '/api/merchant-orders', token
       return call('?' + query, { signal })
     },
     details: (id, signal) => call('/' + encodeURIComponent(id), { signal }),
-    transition: (id, expectedStatus, status) => call('/' + encodeURIComponent(id) + '/status', {
-      method: 'PATCH', body: { expectedStatus, status },
+    transition: (id, expectedStatus, status, cashCollected = false) => call('/' + encodeURIComponent(id) + '/status', {
+      method: 'PATCH', body: { expectedStatus, status, ...(cashCollected ? { cashCollected } : {}) },
     }),
   }
 }

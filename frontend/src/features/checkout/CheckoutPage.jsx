@@ -37,7 +37,7 @@ export default function CheckoutPage({ api, contextKey, onPlaced, onBack, quoteP
       const card = Object.fromEntries(['holder', 'number', 'expiration', 'cvv'].map((name) =>
         [name, String(fields.get('demo-' + name) ?? '')]))
       const payment = makePayment(method, card)
-      const context = [contextKey, quote.cartFingerprint || quote.items.map(({ productId, quantity }) => [productId, quantity]), method]
+      const context = [contextKey, quote.cartFingerprint || quote.items.map(({ productId, quantity }) => [productId, quantity])]
       const request = await getCheckoutKey(context, shipping)
       const order = await api.place(shipping, request.key, quote, payment)
       onPlaced({ ...order, items: order.items.map((item) => ({ ...item, title: quote.items.find((line) => line.productId === item.productId)?.title })) })

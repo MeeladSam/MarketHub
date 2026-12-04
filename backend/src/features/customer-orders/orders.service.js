@@ -2,6 +2,8 @@ const repository = require('./orders.repository');
 
 const validStatuses = [
     'pending',
+    'confirmed',
+    'processing',
     'paid',
     'fulfilled',
     'shipped',

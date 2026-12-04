@@ -2,8 +2,8 @@ const repository = require('./checkout.repository');
 const { mutateStock } = require('../inventory/stock-mutation');
 const { getPaymentMethod, preparePayment } = require('../payments/payment.service');
 const payments = require('../payments/payment.repository');
-const { createHash, randomBytes, randomInt } = require('node:crypto');
-const { setTimeout: delay } = require('node:timers/promises');
+const { createHash, randomBytes } = require('node:crypto');
+const { runTransaction } = require('../../config/run-transaction');
 
 function createError(message, statusCode = 400) {
     const error = new Error(message);
@@ -84,9 +84,6 @@ function validateShipping(data) {
     }
 }
 
-const LOCK_ERRORS = new Set(['ER_LOCK_DEADLOCK', 'ER_LOCK_WAIT_TIMEOUT']);
-const MAX_ATTEMPTS = 3;
-
 function cartFingerprint(items, revision = null) {
     const products = [...items].sort((a, b) => a.productId - b.productId)
         .map(({ productId, quantity }) => [productId, quantity]);
@@ -113,19 +110,10 @@ async function placeOrder(data, idempotencyKey) {
     }
     const request = getRequest(data, idempotencyKey, cartFingerprint(data.items, data.cartRevision));
 
-    for (let attempt = 1; ; attempt++) {
-        const state = { retryable: false };
-        try {
-            return await placeOrderAttempt(data, request, state);
-        } catch (error) {
-            if (!state.retryable || attempt === MAX_ATTEMPTS) throw error;
-            await delay(10 * 2 ** (attempt - 1) + randomInt(10));
-        }
-    }
+    return runTransaction(repository.getConnection, (connection) => placeOrderAttempt(data, request, connection));
 }
 
-async function placeOrderAttempt(data, request, state) {
-
+async function placeOrderAttempt(data, request, connection) {
     const {
         tenantId,
         storeId,
@@ -134,172 +122,148 @@ async function placeOrderAttempt(data, request, state) {
         shippingCountry
     } = data;
 
-
-
     // Consistent lock order reduces deadlock risk
     const items = [...data.items].sort(
         (a, b) => a.productId - b.productId
     );
 
-    const connection = await repository.getConnection();
-    let connectionHealthy = true;
-    let commitStarted = false;
-    try {
-        await connection.beginTransaction();
+    const customer = await repository.getCustomer(
+        connection, tenantId, storeId, customerId
+    );
 
-        const customer = await repository.getCustomer(
-            connection, tenantId, storeId, customerId
-        );
+    if (!customer) {
+        throw createError('Customer not found', 404);
+    }
 
-        if (!customer) {
-            throw createError('Customer not found', 404);
+    if (request) {
+        const saved = await repository.claimRequest(connection, data, request);
+        if (saved.request_hash !== request.hash) {
+            throw createError('This idempotency key was used for different checkout details', 409);
         }
+        if (saved.response_json !== null) {
 
-        if (request) {
-            const saved = await repository.claimRequest(connection, data, request);
-            if (saved.request_hash !== request.hash) {
-                throw createError('This idempotency key was used for different checkout details', 409);
-            }
-            if (saved.response_json !== null) {
-                commitStarted = true;
-                await connection.commit();
-                return typeof saved.response_json === 'string'
-                    ? JSON.parse(saved.response_json)
-                    : saved.response_json;
-            }
+            return typeof saved.response_json === 'string'
+                ? JSON.parse(saved.response_json)
+                : saved.response_json;
         }
+    }
 
-        const store = await repository.getStore(connection, tenantId, storeId);
-        if (!store) throw createError('Store not found', 404);
-        const { currency } = store;
+    const store = await repository.getStore(connection, tenantId, storeId);
+    if (!store) throw createError('Store not found', 404);
+    const { currency } = store;
 
-        const payment = preparePayment(data.payment);
-        let subtotalCents = 0;
-        const orderItems = [];
+    const payment = preparePayment(data.payment);
+    let subtotalCents = 0;
+    const orderItems = [];
 
-        for (const item of items) {
-            const product = await repository.lockProduct(
-                connection,
-                tenantId,
-                storeId,
-                item.productId
-            );
-
-            if (!product || Number(product.is_active) !== 1) {
-                throw createError(
-                    'Product is unavailable', 409
-                );
-            }
-
-            if (product.stock_qty < item.quantity) {
-                throw createError(
-                    `Insufficient stock for ${product.title}`,
-                    409
-                );
-            }
-
-            const unitPriceCents = toCents(product.price);
-            const lineTotalCents =
-                unitPriceCents * item.quantity;
-
-            if (
-                !Number.isSafeInteger(lineTotalCents) ||
-                lineTotalCents < 0 ||
-                lineTotalCents > 999999999999
-            ) {
-                throw createError('Invalid item total');
-            }
-
-            subtotalCents += lineTotalCents;
-
-            orderItems.push({
-                tenantId,
-                productId: item.productId,
-                quantity: item.quantity,
-                unitPrice: toMoney(unitPriceCents),
-                lineTotal: toMoney(lineTotalCents)
-            });
-        }
-
-        if (subtotalCents > 999999999999) {
-            throw createError('Order total is too large');
-        }
-
-        const orderNumber =
-            'MH-' + randomBytes(10).toString('hex').toUpperCase();
-
-        const subtotal = toMoney(subtotalCents);
-
-        const orderId = await repository.createOrder(
+    for (const item of items) {
+        const product = await repository.lockProduct(
             connection,
-            {
-                tenantId,
-                storeId,
-                customerId,
-                orderNumber,
-                currency,
-                subtotal,
-                total: subtotal,
-                itemCount: orderItems.length,
-                shippingCity: shippingCity.trim(),
-                shippingCountry
-            }
+            tenantId,
+            storeId,
+            item.productId
         );
 
-        for (const item of orderItems) {
-            await repository.createOrderItem(
-                connection,
-                { ...item, orderId }
+        if (!product || Number(product.is_active) !== 1) {
+            throw createError(
+                'Product is unavailable', 409
             );
-
-            await mutateStock(connection, {
-                tenantId,
-                storeId,
-                productId: item.productId,
-                quantityChange: -item.quantity,
-                reason: `Checkout order ${orderId}`,
-                requireActive: true
-            });
         }
 
-        if (payment) {
-            await payments.createCheckoutPayment(connection, { orderId, tenantId, currency, total: subtotal }, payment);
+        if (product.stock_qty < item.quantity) {
+            throw createError(
+                `Insufficient stock for ${product.title}`,
+                409
+            );
         }
 
-        const result = {
-            orderId,
+        const unitPriceCents = toCents(product.price);
+        const lineTotalCents =
+            unitPriceCents * item.quantity;
+
+        if (
+            !Number.isSafeInteger(lineTotalCents) ||
+            lineTotalCents < 0 ||
+            lineTotalCents > 999999999999
+        ) {
+            throw createError('Invalid item total');
+        }
+
+        subtotalCents += lineTotalCents;
+
+        orderItems.push({
+            tenantId,
+            productId: item.productId,
+            quantity: item.quantity,
+            unitPrice: toMoney(unitPriceCents),
+            lineTotal: toMoney(lineTotalCents)
+        });
+    }
+
+    if (subtotalCents > 999999999999) {
+        throw createError('Order total is too large');
+    }
+
+    const orderNumber =
+        'MH-' + randomBytes(10).toString('hex').toUpperCase();
+
+    const subtotal = toMoney(subtotalCents);
+
+    const orderId = await repository.createOrder(
+        connection,
+        {
+            tenantId,
+            storeId,
+            customerId,
             orderNumber,
-            status: 'pending',
             currency,
             subtotal,
             total: subtotal,
-            items: orderItems,
-            ...(payment ? { payment: {
-                method: getPaymentMethod(data.payment),
-                status: payment.status === 'captured' ? 'paid' : payment.status,
-                amount: subtotal,
-                currency
-            } } : {}),
-            ...(data.cartRevision ? { cartRevision: data.cartRevision } : {})
-        };
-
-        if (request) await repository.completeRequest(connection, data, request, result);
-        commitStarted = true;
-        await connection.commit();
-        return result;
-    } catch (error) {
-        try {
-            await connection.rollback();
-            state.retryable = !commitStarted && LOCK_ERRORS.has(error.code);
-        } catch (rollbackError) {
-            connectionHealthy = false;
-            connection.destroy();
-            console.error('Checkout rollback failed', rollbackError.code || rollbackError.name);
+            itemCount: orderItems.length,
+            shippingCity: shippingCity.trim(),
+            shippingCountry
         }
-        throw error;
-    } finally {
-        if (connectionHealthy) connection.release();
+    );
+
+    for (const item of orderItems) {
+        await repository.createOrderItem(
+            connection,
+            { ...item, orderId }
+        );
+
+        await mutateStock(connection, {
+            tenantId,
+            storeId,
+            productId: item.productId,
+            quantityChange: -item.quantity,
+            reason: `Checkout order ${orderId}`,
+            requireActive: true
+        });
     }
+
+    if (payment) {
+        await payments.createCheckoutPayment(connection, { orderId, tenantId, currency, total: subtotal }, payment);
+    }
+
+    const result = {
+        orderId,
+        orderNumber,
+        status: 'pending',
+        currency,
+        subtotal,
+        total: subtotal,
+        items: orderItems,
+        ...(payment ? { payment: {
+            method: getPaymentMethod(data.payment),
+            status: payment.status === 'captured' ? 'paid' : payment.status,
+            amount: subtotal,
+            currency
+        } } : {}),
+        ...(data.cartRevision ? { cartRevision: data.cartRevision } : {})
+    };
+
+    if (request) await repository.completeRequest(connection, data, request, result);
+    return result;
 }
 
 async function getQuote(data) {

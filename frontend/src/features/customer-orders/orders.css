@@ -185,3 +185,8 @@
 .order-modal { color: var(--ink, #0f172a); border: 1px solid var(--line, #e2e8f0); max-height: 86vh; max-width: min(92vw, 48rem); }
 .order-modal::backdrop { background: rgb(15 23 42 / 55%); }
 .customer-orders :focus-visible { outline: 2px solid var(--primary-dark, #1e40af); outline-offset: 3px; }
+
+.order-progress { display: flex; flex-wrap: wrap; gap: 0.5rem 1.25rem; padding-inline-start: 1.4rem; }
+.order-progress li { padding: 0.25rem 0.45rem; }
+.order-progress li[data-complete="true"] { color: var(--success, #15803d); }
+.order-progress li[aria-current="step"] { background: var(--primary-light, #eff6ff); color: var(--ink, #0f172a); font-weight: 700; }
