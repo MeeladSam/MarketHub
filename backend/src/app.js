@@ -6,6 +6,10 @@ function createApp(orderDependencies) {
     const app = express();
     app.use(cors({ origin: process.env.FRONTEND_ORIGIN || 'http://localhost:5173' }));
     app.use(express.json());
+    app.use((error, req, res, next) => {
+        if (error.type === 'entity.parse.failed') return res.status(400).json({ message: 'Invalid JSON body' });
+        return next(error);
+    });
     app.get('/api/health', (req, res) => res.json({ status: 'ok', message: 'MarketHub API is running' }));
 
     if (orderDependencies) {

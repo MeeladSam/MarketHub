@@ -16,7 +16,10 @@ function endpoint(handler, status = 200) {
             res.status(status).json(await handler(req));
         } catch (error) {
             if (!error.statusCode) console.error('Order integration request failed', error.code || error.name);
-            res.status(error.statusCode || 500).json({ message: error.statusCode ? error.message : 'Internal server error' });
+            res.status(error.statusCode || 500).json({
+                message: error.statusCode ? error.message : 'Internal server error',
+                ...(error.code === 'STALE_QUOTE' ? { code: error.code } : {})
+            });
         }
     };
 }
@@ -111,8 +114,7 @@ function mountOrderIntegration(app, dependencies) {
     app.post(prefix + '/checkout/quote', ...customerAuth, endpoint(async (req) => {
         const scope = await customerScope(req);
         const cart = await getCart(req, scope);
-        const quote = await checkout.getQuote({ ...scope, ...cart });
-        return { ...quote, cartFingerprint: checkout.cartFingerprint(cart.items, cart.cartRevision) };
+        return checkout.getQuote({ ...scope, ...cart }, { bindQuote: true });
     }));
 
     app.post(prefix + '/checkout', ...customerAuth, endpoint(async (req) => {
@@ -131,10 +133,7 @@ function mountOrderIntegration(app, dependencies) {
             if (data.payment === undefined) throw apiError('Choose a payment method', 400);
             try {
                 const cart = await getCart(req, scope);
-                if (checkout.cartFingerprint(cart.items, cart.cartRevision) !== fingerprint) {
-                    throw apiError('The cart changed. Refresh checkout before placing the order.', 409);
-                }
-                result = await checkout.placeOrder({ ...data, ...cart }, key);
+                result = await checkout.placeOrder({ ...data, ...cart, acceptedQuote: fingerprint }, key);
             } catch (error) {
                 result = await checkout.findCommittedOrder(data, key, fingerprint);
                 if (!result) throw error;

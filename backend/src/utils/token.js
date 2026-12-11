@@ -76,6 +76,7 @@ function verifyToken(token) {
 }
 
 module.exports = {
+    getSecret,
     generateToken,
     verifyToken
 };

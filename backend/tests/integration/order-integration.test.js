@@ -204,6 +204,7 @@ test('Bana auth and cart contracts scope order operations', async (suite) => {
             body: { ...shipping, cartFingerprint: quote.cartFingerprint }
         });
         assert.equal(changed.status, 409);
+        assert.equal((await changed.json()).code, 'STALE_QUOTE');
         assert.equal(cleanupCalled, 0);
 
         const refreshed = await getQuote(secondServer);
@@ -237,6 +238,87 @@ test('Bana auth and cart contracts scope order operations', async (suite) => {
         assert.equal(replay.status, 201);
         assert.equal((await replay.json()).orderId, initial.orderId);
         assert.deepEqual((await cartService.getCart('11', '1')).items, [{ productId: '107', quantity: 1 }]);
+    });
+
+    await suite.test('reprices under locks and rolls back every stale quote write before explicit reapproval', async () => {
+        const product = 79001;
+        await pool.execute(`INSERT INTO products (id, tenant_id, store_id, sku, title, category, price, stock_qty, created_at)
+            VALUES (?, 1, 1, 'QUOTE-ONLY-01', 'Quote test', 'test', 11.25, 10, NOW())`, [product]);
+        async function state() {
+            const [[row]] = await pool.execute(`SELECT
+                (SELECT COUNT(*) FROM orders) AS orders, (SELECT COUNT(*) FROM order_items) AS items,
+                (SELECT COUNT(*) FROM payments) AS payments, (SELECT COUNT(*) FROM checkout_requests) AS receipts,
+                (SELECT COUNT(*) FROM inventory_movements) AS movements,
+                (SELECT COUNT(*) FROM product_sync_outbox) AS outbox,
+                (SELECT stock_qty FROM products WHERE id = ?) AS stock`, [product]);
+            return row;
+        }
+        const key = randomUUID();
+        const submit = (quote) => request(placePath, {
+            user: '11', key, body: { ...shipping, cartFingerprint: quote.cartFingerprint, total: '0.01' }
+        });
+        async function rejectStale(quote) {
+            const before = await state();
+            const response = await submit(quote);
+            assert.equal(response.status, 409);
+            assert.equal((await response.json()).code, 'STALE_QUOTE');
+            assert.deepEqual(await state(), before);
+        }
+        await loadFixture(product, 1);
+        const original = await getQuote();
+        assert.equal(original.total, '11.25');
+        await pool.execute('UPDATE products SET price = 12.28 WHERE id = ?', [product]);
+        await rejectStale(original);
+        const newPrice = await getQuote();
+        assert.equal(newPrice.total, '12.28');
+        await pool.execute("UPDATE stores SET currency = 'EUR' WHERE id = 1");
+        try {
+            await rejectStale(newPrice);
+            const newCurrency = await getQuote();
+            assert.equal(newCurrency.currency, 'EUR');
+            await loadFixture(product, 2);
+            await rejectStale(newCurrency);
+            const accepted = await getQuote();
+            assert.equal(accepted.total, '24.56');
+            const before = await state();
+            await rejectStale({ cartFingerprint: 'a'.repeat(64) });
+            const response = await submit(accepted);
+            assert.equal(response.status, 201);
+            const order = await response.json();
+            assert.equal(order.total, '24.56');
+            assert.equal(order.currency, 'EUR');
+            assert.deepEqual(await state(), {
+                orders: before.orders + 1, items: before.items + 1, payments: before.payments + 1,
+                receipts: before.receipts + 1, movements: before.movements + 1, outbox: before.outbox + 1,
+                stock: before.stock - 2
+            });
+            await pool.execute('UPDATE products SET price = 99.00, is_active = 0 WHERE id = ?', [product]);
+            const inactive = await request(quotePath, { method: 'POST', user: '11' });
+            assert.equal(inactive.status, 409);
+            const replay = await submit(accepted);
+            assert.equal(replay.status, 201);
+            assert.equal((await replay.json()).orderId, order.orderId);
+            const afterReplay = await state();
+            assert.equal(afterReplay.orders, before.orders + 1);
+            assert.equal(afterReplay.stock, before.stock - 2);
+        } finally {
+            await pool.execute("UPDATE stores SET currency = 'SAR' WHERE id = 1");
+        }
+    });
+
+    await suite.test('preserves a committed receipt from the earlier fingerprint format', async () => {
+        const { placeOrder } = require('../../src/features/checkout/checkout.service');
+        const { createHash } = require('node:crypto');
+        const key = randomUUID();
+        const legacy = await placeOrder({
+            ...scopes['11:1'], ...shipping, items: [{ productId: 106, quantity: 1 }], payment: { method: 'cod' }
+        }, key);
+        const legacyFingerprint = createHash('sha256').update(JSON.stringify([[[106, 1]], null])).digest('hex');
+        const response = await request(placePath, {
+            user: '11', key, body: { ...shipping, cartFingerprint: legacyFingerprint }
+        });
+        assert.equal(response.status, 201);
+        assert.equal((await response.json()).orderId, legacy.orderId);
     });
 
     await suite.test('a revoked session cannot read customer orders', async () => {

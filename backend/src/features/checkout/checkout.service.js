@@ -2,8 +2,9 @@ const repository = require('./checkout.repository');
 const { mutateStock } = require('../inventory/stock-mutation');
 const { getPaymentMethod, preparePayment } = require('../payments/payment.service');
 const payments = require('../payments/payment.repository');
-const { createHash, randomBytes } = require('node:crypto');
+const { createHash, createHmac, randomBytes, timingSafeEqual } = require('node:crypto');
 const { runTransaction } = require('../../config/run-transaction');
+const { getSecret } = require('../../utils/token');
 
 function createError(message, statusCode = 400) {
     const error = new Error(message);
@@ -90,6 +91,19 @@ function cartFingerprint(items, revision = null) {
     return createHash('sha256').update(JSON.stringify([products, revision])).digest('hex');
 }
 
+function quoteFingerprint(data, currency, lines, subtotal, total) {
+    const prices = lines.map(({ productId, quantity, unitPrice, lineTotal }) => [productId, quantity, unitPrice, lineTotal])
+        .sort((a, b) => a[0] - b[0]);
+    const payload = [data.tenantId, data.storeId, data.customerId, cartFingerprint(data.items, data.cartRevision),
+        currency, prices, subtotal, '0.00', '0.00', total];
+    return createHmac('sha256', getSecret())
+        .update('markethub.checkout.quote.v1\0')
+        .update(JSON.stringify(payload))
+        .digest('hex');
+}
+
+const validFingerprint = (value) => typeof value === 'string' && /^[a-f0-9]{64}$/.test(value);
+
 function getRequest(data, key, fingerprint) {
     if (process.env.CHECKOUT_IDEMPOTENCY_ENABLED !== 'true') return null;
     if (typeof key !== 'string' || !/^[A-Za-z0-9._~-]{16,128}$/.test(key)) {
@@ -108,7 +122,11 @@ async function placeOrder(data, idempotencyKey) {
     if (getPaymentMethod(data.payment) && process.env.CHECKOUT_IDEMPOTENCY_ENABLED !== 'true') {
         throw createError('Payment checkout requires idempotency to be enabled', 503);
     }
-    const request = getRequest(data, idempotencyKey, cartFingerprint(data.items, data.cartRevision));
+    const { acceptedQuote } = data;
+    if (acceptedQuote !== undefined && !validFingerprint(acceptedQuote)) {
+        throw createError('A valid checkout quote is required');
+    }
+    const request = getRequest(data, idempotencyKey, acceptedQuote ?? cartFingerprint(data.items, data.cartRevision));
 
     return runTransaction(repository.getConnection, (connection) => placeOrderAttempt(data, request, connection));
 }
@@ -148,11 +166,10 @@ async function placeOrderAttempt(data, request, connection) {
         }
     }
 
-    const store = await repository.getStore(connection, tenantId, storeId);
+    const store = await repository.getStore(connection, tenantId, storeId, data.acceptedQuote !== undefined);
     if (!store) throw createError('Store not found', 404);
     const { currency } = store;
 
-    const payment = preparePayment(data.payment);
     let subtotalCents = 0;
     const orderItems = [];
 
@@ -208,7 +225,16 @@ async function placeOrderAttempt(data, request, connection) {
         'MH-' + randomBytes(10).toString('hex').toUpperCase();
 
     const subtotal = toMoney(subtotalCents);
+    if (data.acceptedQuote !== undefined) {
+        const currentQuote = quoteFingerprint(data, currency, orderItems, subtotal, subtotal);
+        if (!timingSafeEqual(Buffer.from(data.acceptedQuote, 'hex'), Buffer.from(currentQuote, 'hex'))) {
+            throw Object.assign(createError('The checkout quote changed. Review updated prices before placing the order.', 409), {
+                code: 'STALE_QUOTE'
+            });
+        }
+    }
 
+    const payment = preparePayment(data.payment);
     const orderId = await repository.createOrder(
         connection,
         {
@@ -266,7 +292,7 @@ async function placeOrderAttempt(data, request, connection) {
     return result;
 }
 
-async function getQuote(data) {
+async function getQuote(data, { bindQuote = false } = {}) {
     validateCart(data);
     const { tenantId, storeId, customerId, items } = data;
     const connection = await repository.getConnection();
@@ -291,7 +317,11 @@ async function getQuote(data) {
             return { productId, title: product.title, quantity, unitPrice: toMoney(unit), lineTotal: toMoney(line) };
         });
         if (subtotal > 999999999999) throw createError('Order total is too large');
-        return { currency: store.currency, subtotal: toMoney(subtotal), total: toMoney(subtotal), items: lines };
+        const total = toMoney(subtotal);
+        return {
+            currency: store.currency, subtotal: total, total, items: lines,
+            ...(bindQuote ? { cartFingerprint: quoteFingerprint(data, store.currency, lines, total, total) } : {})
+        };
     } finally {
         connection.release();
     }
@@ -299,7 +329,7 @@ async function getQuote(data) {
 
 async function findCommittedOrder(data, key, fingerprint) {
     validateShipping(data);
-    if (typeof fingerprint !== 'string' || !/^[a-f0-9]{64}$/.test(fingerprint)) {
+    if (!validFingerprint(fingerprint)) {
         throw createError('A valid checkout quote is required');
     }
     const request = getRequest(data, key, fingerprint);
@@ -310,4 +340,4 @@ async function findCommittedOrder(data, key, fingerprint) {
     return typeof saved.response_json === 'string' ? JSON.parse(saved.response_json) : saved.response_json;
 }
 
-module.exports = { placeOrder, getQuote, cartFingerprint, findCommittedOrder };
+module.exports = { placeOrder, getQuote, findCommittedOrder };

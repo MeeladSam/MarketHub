@@ -11,7 +11,7 @@ async function placeOrder(req, res) {
 
     } catch (error) {
         if (!error.statusCode) {
-            console.error(error);
+            console.error('Checkout request failed', error.code || error.name);
         }
 
         res.status(error.statusCode || 500).json({
@@ -26,7 +26,7 @@ async function getQuote(req, res) {
     try {
         res.json(await service.getQuote(req.body));
     } catch (error) {
-        if (!error.statusCode) console.error(error);
+        if (!error.statusCode) console.error('Checkout quote failed', error.code || error.name);
         res.status(error.statusCode || 500).json({
             message: error.statusCode ? error.message : 'Internal server error'
         });

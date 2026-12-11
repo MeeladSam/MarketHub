@@ -84,9 +84,9 @@ async function createOrderItem(connection, item) {
     );
 }
 
-async function getStore(connection, tenantId, storeId) {
+async function getStore(connection, tenantId, storeId, lockCurrency = false) {
     const [rows] = await connection.execute(
-        'SELECT currency FROM stores WHERE tenant_id = ? AND id = ?',
+        'SELECT currency FROM stores WHERE tenant_id = ? AND id = ?' + (lockCurrency ? ' FOR SHARE' : ''),
         [tenantId, storeId]
     );
 
