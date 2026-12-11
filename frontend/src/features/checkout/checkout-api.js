@@ -12,7 +12,9 @@ async function request(url, body, options) {
     body: JSON.stringify(body),
   })
   const data = await response.json().catch(() => ({}))
-  if (!response.ok) throw Object.assign(new Error(data.message || 'Checkout is unavailable. Try again.'), { status: response.status })
+  if (!response.ok) throw Object.assign(new Error(data.message || 'Checkout is unavailable. Try again.'), {
+    status: response.status, code: data.code,
+  })
   return data
 }
 
@@ -50,6 +52,28 @@ export async function getCheckoutKey(context, shipping, storage = sessionStorage
   const key = storage.getItem(slot) || crypto.randomUUID()
   storage.setItem(slot, key)
   return { key, clear: () => storage.removeItem(slot) }
+}
+
+export function pendingCheckout(context, storage = sessionStorage) {
+  const slot = 'markethub.checkout.pending.' + JSON.stringify(context)
+  return {
+    read() {
+      try {
+        const saved = JSON.parse(storage.getItem(slot))
+        return /^[A-Za-z0-9._~-]{16,128}$/.test(saved?.key || '') && /^[a-f0-9]{64}$/.test(saved?.cartFingerprint || '')
+          && typeof saved?.shipping?.shippingCity === 'string' && /^[A-Z]{2}$/.test(saved.shipping.shippingCountry || '')
+          && ['cod', 'mock_card'].includes(saved.method) ? saved : null
+      } catch {
+        return null
+      }
+    },
+    save({ key, cartFingerprint, shipping: { shippingCity, shippingCountry }, method, total, currency }) {
+      storage.setItem(slot, JSON.stringify({ key, cartFingerprint, shipping: { shippingCity, shippingCountry }, method, total, currency }))
+    },
+    clear() {
+      storage.removeItem(slot)
+    },
+  }
 }
 
 export function money(amount, currency) {

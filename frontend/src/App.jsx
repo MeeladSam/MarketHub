@@ -123,7 +123,7 @@ function MarketHubApp() {
     }
   }, [])
 
-  function navigate(nextPage, search = '') {
+  function navigate(nextPage, search = ['cart', 'profile', ...orderPages].includes(nextPage) ? orderSearch(orderStore()) : '') {
     const url = '/' + nextPage + search
     if (window.location.pathname + window.location.search !== url) window.history.pushState({}, '', url)
     setRoute({ page: nextPage })

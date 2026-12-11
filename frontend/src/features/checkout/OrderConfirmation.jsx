@@ -3,7 +3,7 @@ import { OrderMessage, PageHeading, StatusBadge } from '../../components/orders/
 import PaymentSummary from './PaymentSummary.jsx'
 import './checkout.css'
 
-export default function OrderConfirmation({ order, onHistory, historyPath, onShop, shopPath, demo = false }) {
+export default function OrderConfirmation({ order, onHistory, historyPath, onShop, shopPath, demo = false, loading, error }) {
   return (
     <section className="mh-page mh-page--confirmation">
       <div className="mh-confirmation-heading">
@@ -11,6 +11,8 @@ export default function OrderConfirmation({ order, onHistory, historyPath, onSho
         <PageHeading title={order ? 'Order received' : 'Order confirmation'}
           description={order ? (demo ? 'This is a demo receipt from the local preview.' : 'Your order has been placed.') : 'Details appear here after a successful checkout.'} />
       </div>
+      {loading && <OrderMessage type="loading">Loading your order…</OrderMessage>}
+      {error && <OrderMessage type="error">{error}</OrderMessage>}
       {order && (
         <div className="mh-checkout-grid">
           <section className="mh-card">
@@ -26,7 +28,7 @@ export default function OrderConfirmation({ order, onHistory, historyPath, onSho
             <h2>Purchased items</h2>
             <ul className="mh-lines">
               {order.items.map((item) => (
-                <li key={item.productId}>
+                <li key={item.productId ?? item.sku}>
                   <div><strong>{item.title || 'Product ' + item.productId}</strong><small>{item.quantity} × {money(item.unitPrice, order.currency)}</small></div>
                   <span>{money(item.lineTotal, order.currency)}</span>
                 </li>

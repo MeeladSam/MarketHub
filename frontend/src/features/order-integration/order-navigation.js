@@ -6,9 +6,20 @@ export function orderStore(search = window.location.search) {
 }
 
 export function orderSearch(storeId, orderId) {
+  if (!storeId) return ''
   const query = new URLSearchParams({ storeId })
   if (orderId) query.set('orderId', orderId)
   return '?' + query
+}
+
+export function confirmationFromDetails(detail) {
+  return {
+    orderId: detail.id, orderNumber: detail.order_number, status: detail.status, payment: detail.payment,
+    currency: detail.currency, subtotal: detail.subtotal, total: detail.total,
+    items: detail.items.map(item => ({
+      title: item.title, sku: item.sku, quantity: item.quantity, unitPrice: item.unit_price, lineTotal: item.line_total,
+    })),
+  }
 }
 
 export function storefrontCartPath(storeId) {

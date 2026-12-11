@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { demoCardFields } from './mock-payment.js'
 
-export default function PaymentFields({ method, onMethodChange, disabled }) {
+export default function PaymentFields({ method, onMethodChange, disabled, lockedMethod = false }) {
   const [card, setCard] = useState({ holder: '', number: '', expiration: '', cvv: '' })
 
   function changeMethod(event) {
@@ -22,11 +22,13 @@ export default function PaymentFields({ method, onMethodChange, disabled }) {
       <legend>Payment method</legend>
       <div className="mh-payment-choices">
       <label className="mh-payment-choice">
-        <input type="radio" name="payment-method" value="mock_card" checked={method === 'mock_card'} onChange={changeMethod} required />
+        <input type="radio" name="payment-method" value="mock_card" checked={method === 'mock_card'}
+          onChange={changeMethod} disabled={lockedMethod} required />
         Mock Online Payment
       </label>
       <label className="mh-payment-choice">
-        <input type="radio" name="payment-method" value="cod" checked={method === 'cod'} onChange={changeMethod} required />
+        <input type="radio" name="payment-method" value="cod" checked={method === 'cod'}
+          onChange={changeMethod} disabled={lockedMethod} required />
         Cash on Delivery
       </label>
       </div>

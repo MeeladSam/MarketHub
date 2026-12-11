@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { checkoutApi, developmentCheckout, getCheckoutKey } from '../src/features/checkout/checkout-api.js'
+import { checkoutApi, developmentCheckout, getCheckoutKey, pendingCheckout } from '../src/features/checkout/checkout-api.js'
 
 test('parses the isolated checkout adapter without accepting price fields', () => {
   assert.deepEqual(developmentCheckout('?tenantId=1&storeId=2&customerId=3&items=101:2&total=0.01'), {
@@ -32,4 +32,25 @@ test('submits shipping and a stable key and preserves backend stock conflicts', 
   await assert.rejects(checkoutApi().place({ shippingCity: 'Nablus', shippingCountry: 'PS' }, 'checkout-key-1234'), {
     message: 'Insufficient stock', status: 409,
   })
+})
+
+test('keeps only the original scoped recovery metadata after a lost response', () => {
+  const data = new Map()
+  const storage = {
+    getItem: key => data.get(key) ?? null,
+    setItem: (key, value) => data.set(key, value),
+    removeItem: key => data.delete(key),
+  }
+  const recovery = pendingCheckout(['customer-a', '1'], storage)
+  const record = {
+    key: 'demo-recovery-key-abc', cartFingerprint: 'f'.repeat(64), shipping: { shippingCity: 'Nablus', shippingCountry: 'PS' },
+    method: 'mock_card', total: '12.34', currency: 'SAR',
+  }
+  recovery.save({ ...record, card: { number: 'private', cvv: 'private' } })
+  assert.deepEqual(pendingCheckout(['customer-a', '1'], storage).read(), record)
+  assert.equal(pendingCheckout(['customer-a', '2'], storage).read(), null)
+  assert.equal(pendingCheckout(['customer-b', '1'], storage).read(), null)
+  assert.doesNotMatch([...data.values()].join(), /private|cvv|cardNumber/)
+  recovery.clear()
+  assert.equal(recovery.read(), null)
 })
