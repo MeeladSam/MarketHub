@@ -94,9 +94,10 @@ For migration verification on an already migrated lab, use the lab administrator
 node backend/tests/hardening/environment/validate-migrations.js --verify-existing
 ```
 
-For timed DDL validation instead, start a fresh lab, bootstrap the schema and the first two fixtures, and leave 001–004 unapplied. Give the dedicated test account exact-table privileges for the four migrations: `CREATE` on the new tables, `REFERENCES` on their referenced tables, `ALTER` on `orders` and `payments`, and `TRIGGER` on `products`. The trigger definer needs `SELECT` on `products` and `INSERT` on `product_sync_outbox`. Keep the read-only marker grant. If the setup cannot pre-grant the needed rights on tables that do not yet exist, run DDL and record timings separately as container administrator. Then use the restricted user with `--verify-existing`.
+For timed DDL validation, start a fresh lab, bootstrap the schema and the first two fixtures, and leave 001–004 unapplied. Use a separate lab run and account for migration privileges. The administrator creates a second canary schema named `markethub_guard_<labId>` with `hardening_lab_marker` using the same token and grants the migration account only `SELECT` on that table. On the generated data schema, grant the operations needed for migrations and probes, including `CREATE`, `ALTER`, `INDEX`, `REFERENCES`, `TRIGGER`, `SELECT`, `INSERT`, `UPDATE` and `DELETE`. Escape each underscore in the generated schema name when granting on `schema.*` and verify the escaped grant using `SHOW GRANTS`. The trigger definer uses `SELECT` on `products` and `INSERT` on `product_sync_outbox`. The separate marker schema keeps the migration account's write privileges away from the marker. Its generated data schema contains only fixtures.
 
 ```powershell
+$env:MARKETHUB_LAB_ALLOW_DDL = '1'
 node backend/tests/hardening/environment/validate-migrations.js
 ```
 

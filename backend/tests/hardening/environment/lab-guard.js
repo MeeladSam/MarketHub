@@ -25,13 +25,16 @@ function assertLabEnvironment(env = process.env) {
     const uuid = env.MARKETHUB_LAB_SERVER_UUID;
     assert.match(uuid || '', /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i,
         'Use the server UUID read from the isolated instance during bootstrap');
-    return { id, uuid: uuid.toLowerCase(), connection: {
+    const allowDdl = env.MARKETHUB_LAB_ALLOW_DDL === '1';
+    const guardSchema = allowDdl ? 'markethub_guard_' + id : database;
+    return { id, uuid: uuid.toLowerCase(), allowDdl, guardSchema, connection: {
         host: '127.0.0.1', port, user, database, password: env.DB_PASSWORD, connectTimeout: 3000
     } };
 }
 
-function grantTargets(grants, database) {
+function grantTargets(grants, database, { guardSchema = database, allowDdl = false } = {}) {
     const unescape = (name) => name.replaceAll('\\_', '_').replaceAll('\\%', '%');
+    const ddlGrants = new Set(['CREATE', 'ALTER', 'INDEX', 'REFERENCES', 'TRIGGER', 'SELECT', 'INSERT', 'UPDATE', 'DELETE']);
     return grants.every((statement) => {
         if (/\bWITH GRANT OPTION\b|\bWITH ADMIN OPTION\b|^GRANT PROXY\b/i.test(statement)) return false;
         if (/^GRANT USAGE ON \*\.\* TO /i.test(statement)) return true;
@@ -48,10 +51,18 @@ function grantTargets(grants, database) {
             };
             return permissions === 'SELECT' && readableTables[schema].has(target);
         }
-        if (unescape(schema) !== database) return false;
-        if (target === '`hardening_lab_marker`') return permissions === 'SELECT';
+        const schemaName = unescape(schema);
+        if ((schemaName === guardSchema || schemaName === database) && target === '`hardening_lab_marker`') {
+            return permissions === 'SELECT';
+        }
+        if (schemaName !== database) return false;
+        const approvedPermissions = () => permissions.replace(/\([^()]*\)/g, '').split(',')
+            .every((permission) => ddlGrants.has(permission.trim()));
+        if (target !== '*') return approvedPermissions();
         // MySQL grants can treat underscores as wildcards for database-level grants.
-        return target !== '*' || (permissions === 'SELECT' && !schema.replaceAll('\\_', '').includes('_'));
+        if (schema.replaceAll('\\_', '').includes('_')) return false;
+        if (!allowDdl) return permissions === 'SELECT';
+        return guardSchema !== database && approvedPermissions();
     });
 }
 
@@ -65,10 +76,10 @@ async function openLab(env = process.env) {
         assert.ok(server.db === lab.connection.database, 'Connected schema does not match this test run');
         assert.ok(server.account.split('@')[0] === lab.connection.user, 'Authenticated account is not the isolated test account');
         assert.ok(server.uuid.toLowerCase() === lab.uuid, 'MySQL server UUID differs from the disposable instance');
-        const [[marker]] = await connection.execute('SELECT token FROM hardening_lab_marker WHERE token = ?', [lab.id]);
+        const [[marker]] = await connection.execute(`SELECT token FROM \`${lab.guardSchema}\`.hardening_lab_marker WHERE token = ?`, [lab.id]);
         assert.ok(marker?.token === lab.id, 'Disposable schema marker is missing');
         const [privileges] = await connection.query('SHOW GRANTS FOR CURRENT_USER()');
-        assert.ok(grantTargets(privileges.map((row) => Object.values(row)[0]), lab.connection.database),
+        assert.ok(grantTargets(privileges.map((row) => Object.values(row)[0]), lab.connection.database, lab),
             'Test account has unexpected grants; use only exact-schema grants and allowed metadata reads');
         return connection;
     } catch (error) {

@@ -64,7 +64,7 @@ async function pendingAlterProbe(connection, path) {
 
 async function verifyDefinitions(connection) {
     const [tables] = await connection.query(
-        "SELECT table_name AS name, engine FROM information_schema.tables WHERE table_schema = DATABASE() " +
+        "SELECT table_name AS name, engine AS engine FROM information_schema.tables WHERE table_schema = DATABASE() " +
         "AND table_name IN ('inventory_movements', 'product_sync_outbox', 'checkout_requests', 'orders', 'payments')"
     );
     assert.equal(tables.length, 5);
@@ -196,8 +196,12 @@ async function verifyIdempotencyAndPaymentConstraints(connection) {
 
 async function run() {
     const args = process.argv.slice(2);
-    assert.ok(args.length === 0 || (args.length === 1 && args[0] === '--verify-existing'),
-        'Use no arguments on a freshly provisioned schema, or --verify-existing on an already migrated lab');
+    assert.ok(args.length === 0 || (args.length === 1 && ['--verify-existing', '--apply-proposals'].includes(args[0])),
+        'Use a fresh schema, --apply-proposals after DBA installs 001/002, or --verify-existing after all four');
+    const verifyExisting = args.includes('--verify-existing');
+    if (!verifyExisting) {
+        assert.equal(process.env.MARKETHUB_LAB_ALLOW_DDL, '1', 'Enable DDL only with the separately guarded lab migration account');
+    }
     const connection = await openLab();
     try {
         const [[config]] = await connection.query(
@@ -206,12 +210,15 @@ async function run() {
         );
         evidence('isolated-mysql', config);
         const before = await legacyPayments(connection);
-        if (!args.includes('--verify-existing')) {
+        if (!verifyExisting) {
             const [tables] = await connection.query(
-                "SELECT table_name FROM information_schema.tables WHERE table_schema = DATABASE() AND " +
+                "SELECT table_name AS name FROM information_schema.tables WHERE table_schema = DATABASE() AND " +
                 "table_name IN ('inventory_movements', 'product_sync_outbox', 'checkout_requests')"
             );
-            assert.equal(tables.length, 0, 'Apply migrations only to a newly provisioned lab without migrations 001–004');
+            const alreadyInstalled = args.includes('--apply-proposals');
+            assert.deepEqual(tables.map(row => row.name).sort(), alreadyInstalled
+                ? ['inventory_movements', 'product_sync_outbox'] : [],
+            'Expected the selected legacy schema without the proposed migrations');
             const [columns] = await connection.query(
                 "SELECT column_type AS type FROM information_schema.columns WHERE table_schema = DATABASE() AND " +
                 "((table_name = 'orders' AND column_name = 'status') OR (table_name = 'payments' AND column_name IN ('status', 'checkout_order_id')))"
@@ -219,7 +226,7 @@ async function run() {
             assert.equal(columns.length, 2);
             assert.ok(columns.every(({ type }) => !/confirmed|processing|unpaid/.test(type)),
                 'This lab has a partial migration 004');
-            for (const path of migrationPaths.slice(0, 3)) await applyMigration(connection, path);
+            for (const path of migrationPaths.slice(alreadyInstalled ? 2 : 0, 3)) await applyMigration(connection, path);
             await pendingAlterProbe(connection, migrationPaths[3]);
         }
         await verifyDefinitions(connection);

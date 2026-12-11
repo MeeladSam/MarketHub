@@ -47,3 +47,15 @@ test('rejects wildcard or foreign data grants and permits named diagnostics', ()
     ]) assert.equal(use([grant]), false);
     assert.equal(grantTargets(['GRANT USAGE ON *.*' + mysqlAccount + ' WITH GRANT OPTION'], database), false);
 });
+
+test('accepts scoped DDL only with an explicitly separate read-only sentinel', () => {
+    const lab = assertLabEnvironment({ ...valid, MARKETHUB_LAB_ALLOW_DDL: '1' });
+    const account = " TO 'lab_ddl'@'%'";
+    const dataGrant = `GRANT SELECT, INSERT, UPDATE, DELETE, CREATE, ALTER, INDEX, REFERENCES, TRIGGER ON \`${database.replaceAll('_', '\\_')}\`.*` + account;
+    const markerGrant = `ON \`${lab.guardSchema}\`.\`hardening_lab_marker\`` + account;
+    assert.ok(grantTargets([dataGrant, 'GRANT SELECT ' + markerGrant], database, lab));
+    assert.equal(grantTargets([dataGrant], database), false);
+    assert.equal(grantTargets([dataGrant], database, { allowDdl: true }), false);
+    assert.equal(grantTargets([dataGrant, 'GRANT SELECT, UPDATE ' + markerGrant], database, lab), false);
+    assert.equal(grantTargets([dataGrant.replace('CREATE,', 'DROP,'), 'GRANT SELECT ' + markerGrant], database, lab), false);
+});
