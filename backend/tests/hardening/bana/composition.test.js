@@ -12,8 +12,26 @@ test('real application composition shares identity, sessions, carts and committe
     process.env.CHECKOUT_IDEMPOTENCY_ENABLED = 'true';
     process.env.REDIS_URL = process.env.MARKETHUB_TEST_REDIS_URL;
     process.env.MARKETHUB_REDIS_PREFIX = 'markethub:bana:' + randomUUID();
+    const cartModule = require('../../../src/repositories/cart.repository');
+    const { createCartRepository } = cartModule;
+    let disconnectCleanup = false;
+    cartModule.createCartRepository = (client, options) => {
+        const repository = createCartRepository(client, options);
+        const remove = repository.removePurchasedIfUnchanged;
+        repository.removePurchasedIfUnchanged = async (args) => {
+            if (disconnectCleanup) {
+                const [[record]] = await sql.execute('SELECT id FROM orders WHERE id = ?', [args.orderId]);
+                assert.equal(record.id, args.orderId, 'The order is committed before contacting Redis');
+                // Cause an actual command rejection on a dedicated disconnected Redis client.
+                return createCartRepository(createRedisClient(process.env.REDIS_URL), options)
+                    .removePurchasedIfUnchanged(args);
+            }
+            return remove(args);
+        };
+        return repository;
+    };
     const { composeApplication } = require('../../../src/composition');
-    const { createCartRepository } = require('../../../src/repositories/cart.repository');
+    cartModule.createCartRepository = createCartRepository;
     const { createRedisClient } = require('../../../src/config/redis');
     const { hashPassword } = require('../../../src/utils/password');
     const { verifyToken, generateToken } = require('../../../src/utils/token');
@@ -89,6 +107,16 @@ test('real application composition shares identity, sessions, carts and committe
         await add(201, 1, 404);
         await add(101, 0, 400);
         await add('18446744073709551616', 1, 400);
+        const legacyKey = cart.getKey(1, other.user.id);
+        await redis.hSet(legacyKey, '104', '1');
+        await redis.pExpire(legacyKey, 10000);
+        const ttl = await redis.pTTL(legacyKey);
+        const legacy = await cart.getSnapshot(other.user.id, 1);
+        assert.deepEqual(legacy.items, [{ productId: '104', quantity: 1 }]);
+        assert.ok(legacy.revision);
+        assert.ok(await redis.pTTL(legacyKey) <= ttl);
+        assert.deepEqual(await cart.getSnapshot(other.user.id, 1), legacy);
+        await cart.clearCart(1, other.user.id);
         await Promise.all([add(101), add(101)]);
         const first = await snapshot();
         assert.equal(first.items[0].quantity, 2);
@@ -160,6 +188,27 @@ test('real application composition shares identity, sessions, carts and committe
         assert.equal(payment.status, 'captured');
         await sql.execute('DELETE FROM mh_store_grants WHERE account_id = ?', [record.insertId]);
         await call('/stores/1/merchant-orders', { token: merchant.token, status: 403 });
+    });
+    await suite.test('rebounds from a post-commit Redis command failure without consuming twice', async () => {
+        const before = await snapshot();
+        const currentQuote = await quote();
+        const key = randomUUID();
+        const [[stock]] = await sql.execute('SELECT stock_qty AS units FROM products WHERE id = 102');
+        disconnectCleanup = true;
+        let committed;
+        try {
+            committed = await submit(currentQuote, key, 201);
+            assert.equal(committed.cartCleanup, 'pending');
+            assert.deepEqual(await snapshot(), before);
+        } finally {
+            disconnectCleanup = false;
+        }
+        const replay = await submit(currentQuote, key, 201);
+        assert.equal(replay.orderId, committed.orderId);
+        assert.equal(replay.cartCleanup, 'complete');
+        assert.deepEqual((await snapshot()).items, []);
+        const [[after]] = await sql.execute('SELECT stock_qty AS units FROM products WHERE id = 102');
+        assert.equal(after.units, stock.units - 1);
     });
     await suite.test('expires or revokes exact session and rechecks active account', async () => {
         const sid = verifyToken(secondSession.token).sid;
