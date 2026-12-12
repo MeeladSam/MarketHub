@@ -25,7 +25,7 @@ function validateId(value, fieldName) {
 
     const id = String(value);
 
-    if (!/^[1-9]\d{0,19}$/.test(id)) {
+    if (!/^[1-9]\d{0,19}$/.test(id) || BigInt(id) > 18446744073709551615n) {
         throw new ValidationError(
             `Invalid ${fieldName}`
         );

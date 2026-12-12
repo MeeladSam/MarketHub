@@ -88,6 +88,7 @@ test('real application composition shares identity, sessions, carts and committe
         await call('/cart/2', { token: other.token, status: 403 });
         await add(201, 1, 404);
         await add(101, 0, 400);
+        await add('18446744073709551616', 1, 400);
         await Promise.all([add(101), add(101)]);
         const first = await snapshot();
         assert.equal(first.items[0].quantity, 2);
@@ -118,6 +119,7 @@ test('real application composition shares identity, sessions, carts and committe
         saved = await submit(fresh, key, 201);
         assert.equal(saved.cartCleanup, 'complete');
         assert.deepEqual((await snapshot()).items, []);
+        await call('/stores/1/checkout/quote', { token: buyer.token, method: 'POST', status: 400 });
         const [[savedRow]] = await sql.execute(`SELECT o.customer_id, o.tenant_id, o.total, p.status AS paymentStatus,
             (SELECT COUNT(*) FROM inventory_movements WHERE reason = CONCAT('Checkout order ', o.id)) AS movements
             FROM orders o JOIN payments p ON p.checkout_order_id = o.id WHERE o.id = ?`, [saved.orderId]);
@@ -166,6 +168,11 @@ test('real application composition shares identity, sessions, carts and committe
         await call('/auth/logout', { token: buyer.token, method: 'POST' });
         await call('/accounts/me', { token: buyer.token, status: 401 });
         await call('/accounts/me', { token: secondSession.token });
+        const expiringSession = await login(email);
+        const expires = verifyToken(expiringSession.token).sid;
+        await redis.pExpire(process.env.MARKETHUB_REDIS_PREFIX + ':session:' + expires, 20);
+        await sleep(85);
+        await call('/accounts/me', { token: expiringSession.token, status: 401 });
         await sql.execute('UPDATE mh_accounts SET is_active = FALSE WHERE id = ?', [buyer.user.id]);
         await call('/accounts/me', { token: secondSession.token, status: 403 });
         await login(email, 403);

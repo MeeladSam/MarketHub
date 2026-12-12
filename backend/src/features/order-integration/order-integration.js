@@ -101,7 +101,7 @@ function mountOrderIntegration(app, dependencies) {
         if (String(cart?.storeId) !== String(scope.storeId) || !Array.isArray(cart.items)) {
             throw apiError('Cart service returned an invalid store', 503);
         }
-        if (cartCleanup && (typeof cart.revision !== 'string' || !cart.revision)) {
+        if (cartCleanup && cart.items.length > 0 && (typeof cart.revision !== 'string' || !cart.revision)) {
             throw apiError('Cart service returned an invalid revision', 503);
         }
         return {
