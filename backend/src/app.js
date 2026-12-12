@@ -11,6 +11,16 @@ function createApp(orderDependencies) {
         return next(error);
     });
     app.get('/api/health', (req, res) => res.json({ status: 'ok', message: 'MarketHub API is running' }));
+    if (orderDependencies?.ready) {
+        app.get('/api/ready', async (req, res) => {
+            try {
+                await orderDependencies.ready();
+                res.json({ status: 'ready' });
+            } catch {
+                res.status(503).json({ status: 'unavailable' });
+            }
+        });
+    }
 
     if (orderDependencies) {
         app.locals.sessionService = orderDependencies.sessionService;
@@ -24,6 +34,12 @@ function createApp(orderDependencies) {
         if (orderDependencies.profileService) {
             const { createProfileRouter } = require('./routes/profile.routes');
             app.use('/api/profile', createProfileRouter(orderDependencies.profileService));
+        }
+        if (orderDependencies.accountService) {
+            const { createAccountRouter } = require('./routes/account.routes');
+            const { createAuthorization } = require('./middleware/authorization.middleware');
+            app.use('/api/accounts', createAccountRouter(orderDependencies.accountService,
+                createAuthorization(orderDependencies.userRepository), orderDependencies.administratorRoles));
         }
     } else if (process.env.NODE_ENV === 'development' && process.env.ORDERS_DEV_IDENTITY === 'true') {
         const loopback = (req, res, next) => {

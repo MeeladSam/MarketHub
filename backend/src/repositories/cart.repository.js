@@ -1,9 +1,11 @@
+const { randomUUID } = require('node:crypto');
 const {
     MAX_QUANTITY,
     validateId
 } = require('../utils/cart.validation');
 
 const DEFAULT_TTL = 7 * 24 * 60 * 60;
+const REVISION_FIELD = '@revision';
 
 const ADD_ITEM_SCRIPT = `
     local current = tonumber(
@@ -19,6 +21,7 @@ const ADD_ITEM_SCRIPT = `
     redis.call(
         'HSET', KEYS[1], ARGV[1], quantity
     )
+    redis.call('HSET', KEYS[1], '@revision', ARGV[5])
 
     redis.call(
         'EXPIRE', KEYS[1], ARGV[4]
@@ -37,6 +40,7 @@ const UPDATE_ITEM_SCRIPT = `
     redis.call(
         'HSET', KEYS[1], ARGV[1], ARGV[2]
     )
+    redis.call('HSET', KEYS[1], '@revision', ARGV[4])
 
     redis.call(
         'EXPIRE', KEYS[1], ARGV[3]
@@ -51,12 +55,42 @@ const REMOVE_ITEM_SCRIPT = `
     )
 
     if removed == 1 then
-        redis.call(
-            'EXPIRE', KEYS[1], ARGV[2]
-        )
+        redis.call('HDEL', KEYS[1], '@revision')
+        if redis.call('EXISTS', KEYS[1]) == 1 then
+            redis.call('HSET', KEYS[1], '@revision', ARGV[3])
+            redis.call('EXPIRE', KEYS[1], ARGV[2])
+        end
     end
 
     return removed
+`;
+
+const SNAPSHOT_SCRIPT = `
+    local revision = redis.call('HGET', KEYS[1], '@revision')
+    if not revision and redis.call('EXISTS', KEYS[1]) == 1 then
+        redis.call('HSET', KEYS[1], '@revision', ARGV[1])
+    end
+    return redis.call('HGETALL', KEYS[1])
+`;
+
+const CLEANUP_SCRIPT = `
+    if redis.call('EXISTS', KEYS[2]) == 1 then
+        return 1
+    end
+    if redis.call('HGET', KEYS[1], '@revision') ~= ARGV[1] then
+        return 0
+    end
+    if redis.call('HLEN', KEYS[1]) ~= (#ARGV - 2) / 2 + 1 then
+        return 0
+    end
+    for i = 3, #ARGV, 2 do
+        if redis.call('HGET', KEYS[1], ARGV[i]) ~= ARGV[i+1] then
+            return 0
+        end
+    end
+    redis.call('SET', KEYS[2], '1', 'EX', ARGV[2])
+    redis.call('DEL', KEYS[1])
+    return 1
 `;
 
 function createCartRepository(
@@ -82,12 +116,37 @@ function createCartRepository(
 
         const data = await redisClient.hGetAll(key);
 
-        return Object.entries(data).map(
+        return Object.entries(data).filter(([field]) => field !== REVISION_FIELD).map(
             ([productId, quantity]) => ({
                 productId,
                 quantity: Number(quantity)
             })
         );
+    }
+
+    async function getSnapshot(accountId, storeId) {
+        const pairs = await redisClient.eval(SNAPSHOT_SCRIPT, {
+            keys: [getKey(storeId, accountId)], arguments: [randomUUID()]
+        });
+        let revision = null;
+        const items = [];
+        for (let i = 0; i < pairs.length; i += 2) {
+            if (pairs[i] === REVISION_FIELD) revision = pairs[i + 1];
+            else items.push({ productId: pairs[i], quantity: Number(pairs[i + 1]) });
+        }
+        return { storeId: String(storeId), items, revision };
+    }
+
+    async function removePurchasedIfUnchanged({ storeId, accountId, orderId, revision, items }) {
+        const key = getKey(storeId, accountId);
+        if (!revision || !Array.isArray(items) || !items.length) return false;
+        const products = items.map(item => validateId(item.productId, 'product ID'));
+        if (new Set(products).size !== products.length) return false;
+        const result = await redisClient.eval(CLEANUP_SCRIPT, {
+            keys: [key, key + ':ordered:' + validateId(orderId, 'order ID')],
+            arguments: [revision, String(ttl), ...items.flatMap((item, index) => [products[index], String(item.quantity)])]
+        });
+        return result === 1;
     }
 
     async function addItem(
@@ -102,7 +161,8 @@ function createCartRepository(
                 String(productId),
                 String(quantity),
                 String(MAX_QUANTITY),
-                String(ttl)
+                String(ttl),
+                randomUUID()
             ]
         });
     }
@@ -118,7 +178,8 @@ function createCartRepository(
             arguments: [
                 String(productId),
                 String(quantity),
-                String(ttl)
+                String(ttl),
+                randomUUID()
             ]
         });
     }
@@ -132,7 +193,8 @@ function createCartRepository(
             keys: [getKey(storeId, userId)],
             arguments: [
                 String(productId),
-                String(ttl)
+                String(ttl),
+                randomUUID()
             ]
         });
     }
@@ -146,6 +208,8 @@ function createCartRepository(
     return {
         getKey,
         getCart,
+        getSnapshot,
+        removePurchasedIfUnchanged,
         addItem,
         updateItem,
         removeItem,

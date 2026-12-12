@@ -1,24 +1,27 @@
-
 require('dotenv').config();
-
-const app = require('./app');
-const pool = require('./config/database');
-
-const PORT = process.env.PORT || 5000;
+const { composeApplication } = require('./composition');
 
 async function startServer() {
-  try {
-    const [rows] = await pool.query('SELECT DATABASE() AS db');
-
-    console.log(`Connected to MySQL: ${rows[0].db}`);
-
-    app.listen(PORT, () => {
-      console.log(`MarketHub API running on port ${PORT}`);
-    });
-  } catch (error) {
-    console.error('Database connection failed:', error.message);
-    process.exit(1);
-  }
+    const port = Number(process.env.PORT || 5000);
+    const host = process.env.BIND_HOST || '127.0.0.1';
+    if (!Number.isInteger(port) || port < 0 || port > 65535) throw new Error('Invalid PORT');
+    const { app, close } = await composeApplication();
+    try {
+        const server = await new Promise((resolve, reject) => {
+            const listener = app.listen(port, host, () => resolve(listener));
+            listener.once('error', reject);
+        });
+        console.log('MarketHub listening on', server.address().port);
+        const shutdown = () => server.close(() => close().catch(() => { process.exitCode = 1; }));
+        process.once('SIGINT', shutdown);
+        process.once('SIGTERM', shutdown);
+    } catch (error) {
+        await close();
+        throw error;
+    }
 }
 
-startServer();
+startServer().catch(error => {
+    console.error('MarketHub startup failed:', error.code || error.name);
+    process.exitCode = 1;
+});

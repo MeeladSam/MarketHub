@@ -1,0 +1,63 @@
+const { createApp } = require('./app');
+const pool = require('./config/database');
+const { createRedisClient } = require('./config/redis');
+const { getSecret } = require('./utils/token');
+const { createIdentityRepository } = require('./repositories/identity.repository');
+const { createSessionRepository } = require('./repositories/session.repository');
+const { createCartRepository } = require('./repositories/cart.repository');
+const { createSessionService } = require('./services/session.service');
+const { createAuthService } = require('./services/auth.service');
+const { createAccountService } = require('./services/account.service');
+const { createProfileService } = require('./services/profile.service');
+const { createTenantService } = require('./services/tenant.service');
+const { createCartService } = require('./services/cart.service');
+
+const administratorRoles = ['admin'];
+
+async function composeApplication() {
+    if (process.env.MARKETHUB_IDENTITY_SCHEMA !== 'proposed-v1' ||
+        process.env.CHECKOUT_IDEMPOTENCY_ENABLED !== 'true' ||
+        ['DB_HOST', 'DB_NAME', 'DB_USER', 'REDIS_URL'].some(key => !process.env[key])) {
+        throw Object.assign(new Error('Explicit identity schema, guard and dependencies required'), { code: 'MISSING_RUNTIME_CONFIGURATION' });
+    }
+    getSecret();
+    const redis = createRedisClient(process.env.REDIS_URL, { allowReconnect: true });
+    const ready = () => Promise.all([
+        pool.query({ sql: 'SELECT 1 FROM mh_accounts LIMIT 0', timeout: 1500 }),
+        redis.ping()
+    ]);
+    async function close() {
+        if (redis.isOpen) redis.destroy();
+        await pool.end();
+    }
+    try {
+        // These probes require the exact schema used by the authenticated routes.
+        await pool.query(`SELECT a.id, l.customer_id, g.permission, s.is_active, r.request_key, p.checkout_order_id,
+                          m.id AS movementId, o.id AS outboxId
+            FROM mh_accounts a, mh_customer_links l, mh_store_grants g, mh_store_access s,
+                 checkout_requests r, payments p, inventory_movements m, product_sync_outbox o LIMIT 0`);
+        await redis.connect();
+        await ready();
+        const { userRepository, tenantRepository, customerIdentityRepository, cartAccessRepository } = createIdentityRepository(pool);
+        const prefix = process.env.MARKETHUB_REDIS_PREFIX || 'markethub';
+        if (!/^[a-zA-Z0-9:_-]{1,120}$/.test(prefix)) throw new Error('Invalid Redis namespace');
+        const sessionService = createSessionService(createSessionRepository(redis, { prefix: prefix + ':session' }),
+            { ttl: Number(process.env.SESSION_TTL_SECONDS || 3600) });
+        const cartRepository = createCartRepository(redis, { prefix: prefix + ':cart', ttl: Number(process.env.CART_TTL_SECONDS || 604800) });
+        const app = createApp({
+            sessionService, userRepository, customerIdentityRepository, administratorRoles, ready,
+            authService: createAuthService(userRepository, sessionService),
+            profileService: createProfileService(userRepository),
+            accountService: createAccountService(userRepository, { administratorRoles, manageableRoles: ['customer', 'merchant'] }),
+            tenantService: createTenantService(tenantRepository),
+            cartService: createCartService(cartRepository, cartAccessRepository),
+            cartCleanup: cartRepository
+        });
+        return { app, close };
+    } catch (error) {
+        await close();
+        throw error;
+    }
+}
+
+module.exports = { composeApplication };
