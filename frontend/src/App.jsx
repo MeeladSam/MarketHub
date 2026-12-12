@@ -32,7 +32,7 @@ function getCurrentPage() {
 
 function StoreCart({ token, navigate }) {
   const [input, setInput] = useState(orderStore)
-  const [storeId, setStoreId] = useState(orderStore)
+  const storeId = orderStore()
   const [error, setError] = useState('')
 
   function selectStore(event) {
@@ -46,7 +46,7 @@ function StoreCart({ token, navigate }) {
     }
 
     setError('')
-    setStoreId(id)
+    navigate('cart', orderSearch(id))
   }
 
   return (

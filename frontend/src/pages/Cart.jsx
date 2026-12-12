@@ -1,9 +1,6 @@
 ﻿import { useState, useEffect, useCallback, useRef } from 'react'
 
-const API_BASE = (
-  import.meta.env.VITE_API_URL ||
-  'http://localhost:5000'
-).replace(/\/$/, '')
+import { apiRequest } from '../services/api'
 
 function CartContent({ storeId, token }) {
   const [cart, setCart] = useState({
@@ -20,32 +17,10 @@ function CartContent({ storeId, token }) {
   const busy = useRef(false)
 
   const cartUrl =
-    `${API_BASE}/api/cart/${encodeURIComponent(storeId)}`
+    `/api/cart/${encodeURIComponent(storeId)}`
 
   const request = useCallback(
-    async (method, path = '', body, signal) => {
-      const response = await fetch(cartUrl + path, {
-        method,
-        signal,
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${token}`
-        },
-        ...(body !== undefined
-          ? { body: JSON.stringify(body) }
-          : {})
-      })
-
-      const data = await response.json()
-
-      if (!response.ok) {
-        throw new Error(
-          data.message || 'Cart operation failed.'
-        )
-      }
-
-      return data
-    },
+    (method, path = '', body, signal) => apiRequest(cartUrl + path, { method, body, signal, token }),
     [cartUrl, token]
   )
 
