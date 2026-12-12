@@ -1,0 +1,154 @@
+const assert = require('node:assert/strict');
+const { spawn } = require('node:child_process');
+const { createServer } = require('node:net');
+const { once } = require('node:events');
+const { randomUUID } = require('node:crypto');
+const { setTimeout: sleep } = require('node:timers/promises');
+const path = require('node:path');
+const { openLab, assertLabRedis } = require('../environment/lab-guard');
+const { hashPassword } = require('../../../src/utils/password');
+const { chromium } = require(process.env.MARKETHUB_BROWSER_PACKAGE || 'playwright-core');
+
+async function freePort() {
+    const listener = createServer().listen(0, '127.0.0.1');
+    await once(listener, 'listening');
+    const { port } = listener.address();
+    await new Promise(resolve => listener.close(resolve));
+    return port;
+}
+
+async function stop(child) {
+    if (child && child.exitCode === null && child.signalCode === null) {
+        const ended = once(child, 'exit');
+        child.kill();
+        await ended;
+    }
+}
+
+async function waitFor(url, child) {
+    for (let i = 0; i < 90; i++) {
+        if (child.exitCode !== null) throw new Error('Test server exited before becoming ready');
+        if (await fetch(url).then(response => response.ok, () => false)) return;
+        await sleep(125);
+    }
+    throw new Error('Loopback server not ready');
+}
+
+async function main() {
+    await assertLabRedis();
+    const sql = await openLab();
+    let apiProcess, vite, browser;
+    try {
+        const [apiPort, frontPort] = [await freePort(), await freePort()];
+        const api = 'http://127.0.0.1:' + apiPort;
+        const web = 'http://127.0.0.1:' + frontPort;
+        const repo = path.resolve(__dirname, '../../../..');
+        const frontend = path.join(repo, 'frontend');
+        const backend = path.join(repo, 'backend');
+        const env = { ...process.env, PORT: String(apiPort), BIND_HOST: '127.0.0.1', FRONTEND_ORIGIN: web,
+            MARKETHUB_IDENTITY_SCHEMA: 'proposed-v1', REDIS_URL: process.env.MARKETHUB_TEST_REDIS_URL,
+            CHECKOUT_IDEMPOTENCY_ENABLED: 'true', MARKETHUB_REDIS_PREFIX: 'markethub:browser:' + randomUUID() };
+        const runApi = () => spawn(process.execPath, ['src/server.js'], { cwd: backend, env, stdio: 'ignore', windowsHide: true });
+        apiProcess = runApi();
+        await waitFor(api + '/api/ready', apiProcess);
+        vite = spawn(process.execPath, ['node_modules/vite/bin/vite.js', '--host', '127.0.0.1', '--port', String(frontPort), '--strictPort'],
+            { cwd: frontend, env: { ...process.env, VITE_API_URL: api }, stdio: 'ignore', windowsHide: true });
+        await waitFor(web, vite);
+        browser = await chromium.launch({ headless: true, executablePath: process.env.CHROME_EXECUTABLE || undefined,
+            args: ['--no-first-run', '--disable-background-networking', '--disable-gpu'] });
+        const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
+        page.setDefaultTimeout(12000);
+        const buyerEmail = randomUUID() + '@example.invalid';
+        const sellerEmail = randomUUID() + '@example.invalid';
+        const pass = 'Browser-' + randomUUID() + '-Demo1!';
+        async function login(tab, email) {
+            await tab.locator('#loginEmail').fill(email);
+            await tab.locator('#loginPassword').fill(pass);
+            const response = tab.waitForResponse(r => r.url() === api + '/api/auth/login' && r.request().method() === 'POST');
+            await tab.getByRole('button', { name: 'Login', exact: true }).last().click();
+            const result = await response;
+            assert.equal(result.status(), 200);
+            return result.json();
+        }
+        await page.goto(web + '/register');
+        await page.locator('[name=fullName]').fill('Browser fixture customer');
+        await page.locator('#registerEmail').fill(buyerEmail);
+        await page.locator('#registerPassword').fill(pass);
+        await page.locator('#confirmPassword').fill(pass);
+        await page.getByRole('button', { name: 'Create Account' }).click();
+        await page.getByRole('button', { name: 'Go to Login' }).click();
+        const buyer = await login(page, buyerEmail);
+        const [customer] = await sql.execute(`INSERT INTO customers (tenant_id,store_id,email,first_name,last_name,country_code,created_at)
+            VALUES (1,1,?,'Browser','Fixture','PS',NOW())`, [buyerEmail]);
+        await sql.execute('INSERT IGNORE INTO mh_store_access (store_id) VALUES (1)');
+        await sql.execute('INSERT INTO mh_customer_links VALUES (?,1,?)', [buyer.user.id, customer.insertId]);
+        const [seller] = await sql.execute("INSERT INTO mh_accounts (email,full_name,password_hash,role) VALUES (?, 'Browser merchant', ?, 'merchant')",
+            [sellerEmail, await hashPassword(pass)]);
+        await sql.execute("INSERT INTO mh_store_grants VALUES (?,1,'orders:read'),(?,1,'orders:fulfill')", [seller.insertId, seller.insertId]);
+        await stop(apiProcess);
+        apiProcess = runApi();
+        await waitFor(api + '/api/ready', apiProcess);
+        const identity = await fetch(api + '/api/accounts/me', { headers: { Authorization: 'Bearer ' + buyer.token } });
+        assert.equal(identity.status, 200);
+        await page.getByRole('button', { name: 'Shopping Cart', exact: true }).click();
+        await page.getByLabel('Store ID').fill('1');
+        await page.getByRole('button', { name: 'Select Store' }).click();
+        assert.match(page.url(), /\/cart\?storeId=1$/);
+        async function addAndCheckout(product, mock) {
+            await page.locator('#productId').fill(String(product));
+            await page.getByRole('button', { name: 'Add to Cart', exact: false }).click();
+            await page.getByText('Total Items: 1', { exact: true }).waitFor();
+            await page.getByRole('button', { name: 'Checkout', exact: true }).click();
+            await page.getByLabel('City', { exact: true }).fill('Nablus');
+            await page.getByLabel('Country or territory').selectOption('PS');
+            await page.getByRole('radio', { name: mock ? 'Mock Online Payment' : 'Cash on Delivery' }).check();
+            if (mock) await page.getByRole('button', { name: 'Use approved demo card' }).click();
+            await page.getByRole('button', { name: 'Place order' }).click();
+            await page.getByRole('heading', { name: 'Order received' }).waitFor();
+            return Number(new URL(page.url()).searchParams.get('orderId'));
+        }
+        const online = await addAndCheckout(101, true);
+        await page.getByRole('button', { name: 'Back to cart' }).click();
+        const cod = await addAndCheckout(102, false);
+        const confirmation = page.url();
+        await page.reload();
+        const loggedBack = await login(page, buyerEmail);
+        await page.getByRole('heading', { name: 'Order received' }).waitFor();
+        await page.getByRole('button', { name: 'View My Orders', exact: true }).click();
+        assert.match(page.url(), /\/customer-orders\?storeId=1&orderId=/);
+        await page.goto(confirmation);
+        await login(page, sellerEmail);
+        await page.getByRole('alert').filter({ hasText: 'unavailable for your account' }).waitFor();
+        await page.getByRole('button', { name: 'Merchant Orders', exact: true }).click();
+        await page.getByRole('heading', { name: /^Merchant orders$/i }).waitFor();
+        const [[order]] = await sql.execute('SELECT order_number AS number FROM orders WHERE id = ?', [cod]);
+        await page.getByRole('button', { name: 'View details for ' + order.number }).click();
+        for (const status of ['confirmed', 'processing', 'shipped']) {
+            const update = page.waitForResponse(r => r.url().endsWith('/' + cod + '/status'));
+            await page.locator('dialog .mh-dialog-actions button').click();
+            assert.equal((await (await update).json()).status, status);
+        }
+        await page.locator('dialog input[type=checkbox]').check();
+        const delivered = page.waitForResponse(r => r.url().endsWith('/' + cod + '/status'));
+        await page.locator('dialog .mh-dialog-actions button').click();
+        assert.equal((await (await delivered).json()).status, 'delivered');
+        await page.keyboard.press('Escape');
+        await page.getByRole('button', { name: 'Logout', exact: true }).click();
+        await page.getByRole('heading', { name: 'Login' }).waitFor();
+        const [payments] = await sql.execute('SELECT provider, status FROM payments WHERE checkout_order_id IN (?,?) ORDER BY checkout_order_id',
+            [online, cod]);
+        assert.deepEqual(payments, [{ provider: 'card', status: 'captured' }, { provider: 'cod', status: 'captured' }]);
+        const sessionStillValid = await fetch(api + '/api/accounts/me', { headers: { Authorization: 'Bearer ' + loggedBack.token } });
+        assert.equal(sessionStillValid.status, 200);
+        console.log(JSON.stringify({ viewport: '390x844', registration: true, sessionAfterRestart: true, persistentBuyer: true,
+            cartAndStore: true, mock: true, cod: true, confirmationAfterRefresh: true, history: true,
+            incorrectRoleDenied: true, merchantFulfillment: true, logoutUI: true }));
+    } finally {
+        if (browser) await browser.close();
+        await stop(vite);
+        await stop(apiProcess);
+        await sql.end();
+    }
+}
+
+main().catch(error => { console.error(error.name, error.message); process.exitCode = 1; });
