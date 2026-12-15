@@ -265,3 +265,11 @@ Analytics browser validation and full-scale performance testing
 remain pending. Migration 007 requires team approval before
 deployment to the shared database.
 
+
+### Analytics browser validation - 2026-12-15
+
+- Browser integration: PASSED.
+- Mobile viewport: 390x844.
+- Authenticated merchant analytics request returned HTTP 200.
+- All 11 previous browser smoke checks passed.
+- Full-scale performance and visual chart accuracy remain unverified.

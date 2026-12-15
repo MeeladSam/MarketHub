@@ -1,4 +1,4 @@
-const assert = require('node:assert/strict');
+﻿const assert = require('node:assert/strict');
 const { spawn } = require('node:child_process');
 const { createServer } = require('node:net');
 const { once } = require('node:events');
@@ -133,6 +133,24 @@ async function main() {
         await page.locator('dialog .mh-dialog-actions button').click();
         assert.equal((await (await delivered).json()).status, 'delivered');
         await page.keyboard.press('Escape');
+        await sql.execute("INSERT INTO mh_store_grants VALUES (?,1,'analytics:read')", [seller.insertId]);
+
+        const analyticsResponse = page.waitForResponse(r =>
+            r.url().includes('/api/stores/1/analytics/dashboard') &&
+            r.request().method() === 'GET'
+        );
+
+        await page.getByRole('button', { name: 'Sales Analytics', exact: true }).click();
+
+        const analytics = await analyticsResponse;
+        assert.equal(analytics.status(), 200);
+
+        const dashboard = await analytics.json();
+        assert.equal(dashboard.success, true);
+        assert.ok(dashboard.data.overview);
+        assert.ok(Array.isArray(dashboard.data.trend));
+
+        console.log('Analytics browser integration: PASSED');
         await page.getByRole('button', { name: 'Logout', exact: true }).click();
         await page.getByRole('heading', { name: 'Login' }).waitFor();
         const [payments] = await sql.execute('SELECT provider, status FROM payments WHERE checkout_order_id IN (?,?) ORDER BY checkout_order_id',
@@ -152,3 +170,4 @@ async function main() {
 }
 
 main().catch(error => { console.error(error.name, error.message); process.exitCode = 1; });
+
