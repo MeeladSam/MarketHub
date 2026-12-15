@@ -1,3 +1,4 @@
+﻿import AnalyticsPage from './features/analytics/AnalyticsPage.jsx'
 
 import { useState, useEffect, useContext } from 'react'
 
@@ -20,6 +21,7 @@ const pages = [
   'profile',
   'cart',
   'accounts',
+  'analytics',
   ...orderPages
 ]
 
@@ -123,7 +125,7 @@ function MarketHubApp() {
     }
   }, [])
 
-  function navigate(nextPage, search = ['cart', 'profile', ...orderPages].includes(nextPage) ? orderSearch(orderStore()) : '') {
+  function navigate(nextPage, search = ['cart', 'profile', 'analytics', ...orderPages].includes(nextPage) ? orderSearch(orderStore()) : '') {
     const url = '/' + nextPage + search
     if (window.location.pathname + window.location.search !== url) window.history.pushState({}, '', url)
     setRoute({ page: nextPage })
@@ -147,7 +149,7 @@ function MarketHubApp() {
   }
 
   function handleLoginSuccess(loggedInUser) {
-    if (orderPages.includes(page) || (page === 'cart' && orderStore())) return
+    if (page === 'analytics' || orderPages.includes(page) || (page === 'cart' && orderStore())) return
     if (
       loggedInUser.role === 'admin' &&
       accountManagementEnabled
@@ -175,6 +177,35 @@ function MarketHubApp() {
           setConfirmation(placed)
           navigate('order-confirmation', orderSearch(placed.storeId, placed.result.orderId))
         }} />
+    }
+
+    if (page === 'analytics') {
+      if (user.role !== 'merchant') {
+        return <p role="alert">Access denied.</p>
+      }
+
+      const storeId = orderStore()
+
+      return (
+        <section>
+          <form onSubmit={event => {
+            event.preventDefault()
+            const selected = new FormData(event.currentTarget).get('storeId')
+            if (orderStore(orderSearch(selected))) {
+              navigate('analytics', orderSearch(selected))
+            }
+          }}>
+            <label>
+              Store ID
+              <input name="storeId" defaultValue={storeId}
+                type="number" min="1" max="4294967295" required />
+            </label>
+            <button type="submit">Select Store</button>
+          </form>
+          {storeId && <AnalyticsPage key={user.id + ':' + storeId}
+            token={token} storeId={storeId} />}
+        </section>
+      )
     }
 
     if (page === 'accounts') {
@@ -256,6 +287,13 @@ function MarketHubApp() {
 
               {user.role === 'customer' && <button type="button" onClick={() => navigate('customer-orders')}>My Orders</button>}
               {user.role === 'merchant' && <button type="button" onClick={() => navigate('merchant-orders')}>Merchant Orders</button>}
+              {user.role === 'merchant' && (
+                <button type="button"
+                  className={page === 'analytics' ? 'active' : ''}
+                  onClick={() => navigate('analytics')}>
+                  Sales Analytics
+                </button>
+              )}
               {canManageAccounts && (
                 <button
                   type="button"
@@ -310,3 +348,4 @@ function App() {
 }
 
 export default App
+

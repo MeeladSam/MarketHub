@@ -1,6 +1,7 @@
-const express = require('express');
+﻿const express = require('express');
 const cors = require('cors');
 const { mountOrderIntegration } = require('./features/order-integration/order-integration');
+const { mountAnalyticsIntegration } = require('./features/analytics/analytics.routes');
 
 function createApp(orderDependencies) {
     const app = express();
@@ -25,6 +26,7 @@ function createApp(orderDependencies) {
     if (orderDependencies) {
         app.locals.sessionService = orderDependencies.sessionService;
         mountOrderIntegration(app, orderDependencies);
+        mountAnalyticsIntegration(app, orderDependencies);
         const { createCartRouter } = require('./routes/cart.routes');
         app.use('/api/cart', createCartRouter(orderDependencies.cartService));
         if (orderDependencies.authService) {
@@ -59,3 +61,4 @@ function createApp(orderDependencies) {
 
 module.exports = createApp();
 module.exports.createApp = createApp;
+

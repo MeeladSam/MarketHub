@@ -236,3 +236,32 @@ against suitable isolated fixtures.
 All results documented here were obtained in the local
 isolated environment. Production-scale performance and final
 shared database integration remain to be validated.
+
+## Analytics Security Integration - 2026-12-15
+
+Integrated the analytics dashboard with the existing authentication,
+Redis sessions, active account checks and store-level authorization.
+
+- Protected endpoint: GET /api/stores/:storeId/analytics/dashboard
+- Merchant role and explicit analytics:read permission required.
+- Tenant identity is resolved from the database.
+- Proposed migration 007 adds analytics:read permission.
+- Frontend sends the authenticated Bearer token.
+- Analytics responses use Cache-Control: no-store.
+
+### Validation results
+
+- Analytics security: 10/10 passed (9 cases and parent test).
+- Existing integration regression: 131/131 passed.
+- Real application composition: 6/6 passed.
+- Combined regression: 147/147 passed, zero failures.
+- Combined test duration: 6722.4288 ms.
+- Frontend production build: passed.
+
+### Limitations
+
+Validation used isolated local MySQL and Redis instances.
+Analytics browser validation and full-scale performance testing
+remain pending. Migration 007 requires team approval before
+deployment to the shared database.
+
