@@ -10,6 +10,10 @@ function createApp(orderDependencies) {
     const app = express();
     app.use(cors({ origin: process.env.FRONTEND_ORIGIN || 'http://localhost:5173' }));
     app.use(monitoringMiddleware);
+    if (process.env.MARKETHUB_ELASTIC_LOGGING === 'true') {
+        const { loggingMiddleware } = require('./features/centralized-logging/log.middleware');
+        app.use(loggingMiddleware);
+    }
     app.use(express.json());
     app.use((error, req, res, next) => {
         if (error.type === 'entity.parse.failed') return res.status(400).json({ message: 'Invalid JSON body' });
