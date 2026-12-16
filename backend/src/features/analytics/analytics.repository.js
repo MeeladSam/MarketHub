@@ -48,7 +48,7 @@ async function getSalesTrend(tenantId, storeId, startDate, endDate, currency) {
 
 async function getTopProducts(tenantId, storeId, startDate, endDate, currency) {
   const [rows] = await pool.query(
-    `SELECT product.id, product.title, product.sku,
+    `SELECT STRAIGHT_JOIN product.id, product.title, product.sku,
             SUM(oi.quantity) AS unitsSold,
             SUM(oi.line_total) AS grossItemSales
      FROM orders o
@@ -84,7 +84,27 @@ async function getOrderStatuses(tenantId, storeId, startDate, endDate) {
   return rows;
 }
 
+
+async function getEventStats(tenantId, storeId, startDate, endDate) {
+  const table = process.env.PARTITIONED_EVENTS_ENABLED === 'true'
+    ? 'events_partitioned'
+    : 'events';
+
+  const [rows] = await pool.query(
+    `SELECT event_type AS eventType, COUNT(*) AS total
+     FROM ${table}
+     WHERE tenant_id = ? AND store_id = ?
+       AND occurred_at >= ? AND occurred_at < ?
+     GROUP BY event_type
+     ORDER BY event_type`,
+    [tenantId, storeId, startDate, endDate]
+  );
+
+  return rows;
+}
+
 module.exports = {
+  getEventStats,
   getOverview,
   getSalesTrend,
   getTopProducts,
