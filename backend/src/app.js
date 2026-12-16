@@ -4,10 +4,12 @@ const express = require('express');
 const cors = require('cors');
 
 const routes = require('./routes');
+const requestLogger = require('./middleware/requestLogger');
 const { notFoundHandler, errorHandler } = require('./middleware/errorHandler');
 
 const app = express();
 
+app.use(requestLogger);
 app.use(cors());
 app.use(express.json());
 

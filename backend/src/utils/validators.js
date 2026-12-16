@@ -12,6 +12,13 @@ const MAX_LIMIT = 50;
 const MAX_SEARCH_LENGTH = 100;
 
 /**
+ * Deepest row reachable through page/limit (page * limit). OFFSET pagination reads and
+ * discards every skipped row, so cost grows with depth. 10,000 matches Elasticsearch's
+ * default max_result_window. Deeper browsing belongs to the Search feature or a keyset cursor.
+ */
+const MAX_RESULT_WINDOW = 10000;
+
+/**
  * Validates a numeric ID WITHOUT converting it to a JS Number, so BIGINT values
  * never lose precision. Returns the original digit string.
  */
@@ -44,7 +51,7 @@ function parseBoundedInt(raw, name, { defaultValue, min, max }) {
   return n;
 }
 
-/** Reads ?page= and ?limit= from req.query. */
+/** Reads ?page= and ?limit= from req.query and enforces the result window. */
 function parsePagination(query = {}) {
   const page = parseBoundedInt(query.page, 'page', { defaultValue: 1, min: 1, max: MAX_PAGE });
   const limit = parseBoundedInt(query.limit, 'limit', {
@@ -52,7 +59,15 @@ function parsePagination(query = {}) {
     min: 1,
     max: MAX_LIMIT,
   });
-  return { page, limit, offset: (page - 1) * limit };
+  const offset = (page - 1) * limit;
+
+  if (offset + limit > MAX_RESULT_WINDOW) {
+    throw new AppError(
+      400,
+      `Requested page is too deep: page * limit must not exceed ${MAX_RESULT_WINDOW}. Narrow your request.`
+    );
+  }
+  return { page, limit, offset };
 }
 
 /** Optional ?q= search term. Returns '' when absent or blank. */
@@ -66,6 +81,20 @@ function parseSearchTerm(raw) {
   return term;
 }
 
+/** Optional ?include=a,b. Returns a Set of allowed values. */
+function parseIncludes(raw, allowed) {
+  if (raw === undefined) return new Set();
+  if (typeof raw !== 'string') throw new AppError(400, 'include must be a single comma-separated value');
+  const values = raw
+    .split(',')
+    .map((v) => v.trim())
+    .filter(Boolean);
+  if (values.some((v) => !allowed.includes(v))) {
+    throw new AppError(400, `include supports only: ${allowed.join(', ')}`);
+  }
+  return new Set(values);
+}
+
 /** Escapes LIKE wildcards (uses '!' as the escape character, see ESCAPE '!' in the SQL). */
 const escapeLike = (term) => term.replace(/[!%_]/g, '!$&');
 
@@ -77,11 +106,13 @@ const buildPagination = (page, limit, total) => ({
 });
 
 module.exports = {
+  MAX_RESULT_WINDOW,
   parseStoreId,
   parseProductId,
   parseSlug,
   parsePagination,
   parseSearchTerm,
+  parseIncludes,
   escapeLike,
   buildPagination,
 };

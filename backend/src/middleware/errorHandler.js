@@ -20,7 +20,7 @@ function errorHandler(err, req, res, next) {
   }
 
   // Unexpected error (database failure, bug). Log it fully, expose nothing in production.
-  console.error(`[${req.method} ${req.originalUrl}]`, err);
+  console.error(`[${req.id ?? '-'}] ${req.method} ${req.originalUrl}`, err);
 
   const body = { success: false, message: 'Internal server error' };
   if (!isProduction) body.error = err.message;

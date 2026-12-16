@@ -3,24 +3,25 @@
 const AppError = require('../utils/AppError');
 const productRepository = require('../repositories/productRepository');
 const { toProduct, toProductDetail } = require('../utils/serializers');
+const { isInScope } = require('../utils/tenantScope');
 const { parseProductId } = require('../utils/validators');
 
 const RELATED_LIMIT = 4;
 
-async function getProduct(productIdParam) {
+async function loadVisibleProduct(productIdParam, scope) {
   const productId = parseProductId(productIdParam);
 
   const row = await productRepository.findActiveById(productId);
-  if (!row) throw new AppError(404, 'Product not found');
-
-  return toProductDetail(row);
+  if (!row || !isInScope(scope, row.tenantId)) throw new AppError(404, 'Product not found');
+  return row;
 }
 
-async function getRelatedProducts(productIdParam) {
-  const productId = parseProductId(productIdParam);
+async function getProduct(productIdParam, scope = null) {
+  return toProductDetail(await loadVisibleProduct(productIdParam, scope));
+}
 
-  const current = await productRepository.findActiveById(productId);
-  if (!current) throw new AppError(404, 'Product not found');
+async function getRelatedProducts(productIdParam, scope = null) {
+  const current = await loadVisibleProduct(productIdParam, scope);
 
   const rows = await productRepository.findRelated({
     storeId: current.storeId,
