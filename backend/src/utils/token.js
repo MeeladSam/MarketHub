@@ -10,7 +10,7 @@ function getSecret() {
     return secret;
 }
 
-function generateToken(userId, sessionId, expiresIn = 3600) {
+function generateToken(userId, sessionId, expiresIn = 3600, generation) {
 
     if (
         userId === undefined ||
@@ -37,7 +37,7 @@ function generateToken(userId, sessionId, expiresIn = 3600) {
 
     return jwt.sign(
         {
-            sid: sessionId
+            sid: sessionId, generation
         },
         getSecret(),
         {

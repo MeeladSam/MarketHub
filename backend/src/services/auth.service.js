@@ -149,7 +149,8 @@ function createAuthService(
             token = generateToken(
                 user.id,
                 session.sessionId,
-                session.expiresIn
+                session.expiresIn,
+                user.sessionGeneration
             );
 
         } catch (error) {
@@ -169,6 +170,15 @@ function createAuthService(
             }
 
             throw error;
+        }
+
+        // Fence a login that raced a committed disable, including disable then re-enable.
+        if (user.sessionGeneration !== undefined) {
+            const current = await userRepository.findById(user.id);
+            if (!current?.isActive || current.sessionGeneration !== user.sessionGeneration) {
+                await sessionService.revokeSession(session.sessionId, user.id).catch(() => {});
+                throw new AuthError('Account changed. Sign in again.', 403);
+            }
         }
 
         return {

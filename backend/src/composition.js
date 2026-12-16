@@ -32,7 +32,7 @@ async function composeApplication() {
     }
     try {
         // These probes require the exact schema used by the authenticated routes.
-        await pool.query(`SELECT a.id, l.customer_id, g.permission, s.is_active, r.request_key, p.checkout_order_id,
+        await pool.query(`SELECT a.id, a.session_generation, l.customer_id, g.permission, s.is_active, r.request_key, p.checkout_order_id,
                           m.id AS movementId, o.id AS outboxId
             FROM mh_accounts a, mh_customer_links l, mh_store_grants g, mh_store_access s,
                  checkout_requests r, payments p, inventory_movements m, product_sync_outbox o LIMIT 0`);
@@ -45,7 +45,7 @@ async function composeApplication() {
             { ttl: Number(process.env.SESSION_TTL_SECONDS || 3600) });
         const cartRepository = createCartRepository(redis, { prefix: prefix + ':cart', ttl: Number(process.env.CART_TTL_SECONDS || 604800) });
         const app = createApp({
-            sessionService, userRepository, customerIdentityRepository, administratorRoles, ready,
+            sessionService, sessionAccount: userRepository.findById, userRepository, customerIdentityRepository, administratorRoles, ready,
             authService: createAuthService(userRepository, sessionService),
             profileService: createProfileService(userRepository),
             accountService: createAccountService(userRepository, { administratorRoles, manageableRoles: ['customer', 'merchant'] }),

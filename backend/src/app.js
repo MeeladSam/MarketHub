@@ -25,6 +25,7 @@ function createApp(orderDependencies) {
 
     if (orderDependencies) {
         app.locals.sessionService = orderDependencies.sessionService;
+        app.locals.sessionAccount = orderDependencies.sessionAccount;
         mountOrderIntegration(app, orderDependencies);
         mountAnalyticsIntegration(app, orderDependencies);
         const { createCartRouter } = require('./routes/cart.routes');

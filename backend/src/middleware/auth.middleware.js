@@ -54,6 +54,18 @@ async function authenticate(req, res, next) {
             decoded.sub
         );
 
+        const sessionAccount = req.app.locals.sessionAccount;
+        if (sessionAccount) {
+            const account = await sessionAccount(decoded.sub);
+            if (!account?.isActive) {
+                return res.status(403).json({ message: 'Account is unavailable' });
+            }
+            if (typeof decoded.generation !== 'string' || decoded.generation !== account.sessionGeneration) {
+                return res.status(401).json({ message: 'Sign in again' });
+            }
+            req.account = { id: String(account.id), role: account.role, isActive: true };
+        }
+
         req.user = {
             id: decoded.sub,
             sessionId: decoded.sid

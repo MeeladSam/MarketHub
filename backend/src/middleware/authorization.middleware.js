@@ -15,6 +15,9 @@ function createAuthorization(userRepository) {
             });
         }
 
+        // The composed authenticator has just read the current primary account.
+        if (req.account?.isActive && req.account.id === req.user.id) return next();
+
         try {
             const account = await userRepository.findById(
                 req.user.id

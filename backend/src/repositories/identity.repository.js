@@ -2,7 +2,7 @@ const { runTransaction } = require('../config/run-transaction');
 const { validateAccountId } = require('../utils/account.validation');
 const { AuthError } = require('../services/auth.service');
 
-const columns = 'CAST(id AS CHAR) AS id, email, full_name AS fullName, password_hash AS passwordHash, role, is_active AS isActive';
+const columns = 'CAST(id AS CHAR) AS id, email, full_name AS fullName, password_hash AS passwordHash, role, is_active AS isActive, CAST(session_generation AS CHAR) AS sessionGeneration';
 
 function createIdentityRepository(pool) {
     const scopedAccountId = (id) => validateAccountId(id);
@@ -56,8 +56,9 @@ function createIdentityRepository(pool) {
                 if (changes.role && changes.role !== target.role) {
                     await connection.execute('DELETE FROM mh_store_grants WHERE account_id = CAST(? AS UNSIGNED)', [targetId]);
                 }
-                await connection.execute('UPDATE mh_accounts SET role = ?, is_active = ? WHERE id = CAST(? AS UNSIGNED)',
-                    [changes.role ?? target.role, changes.isActive ?? target.isActive, targetId]);
+                await connection.execute('UPDATE mh_accounts SET session_generation = session_generation + (role <> ? OR is_active <> ?), role = ?, is_active = ? WHERE id = CAST(? AS UNSIGNED)',
+                    [changes.role ?? target.role, changes.isActive ?? target.isActive,
+                        changes.role ?? target.role, changes.isActive ?? target.isActive, targetId]);
                 return fetchAccount(connection, targetId);
             });
         }
