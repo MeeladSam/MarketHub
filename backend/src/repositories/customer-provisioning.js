@@ -56,11 +56,12 @@ function createProvisioning(pool, scopes) {
                 AND store_id=? AND is_active=1 FOR SHARE`, [product, tenant, store]);
             if (!item) throw new CartError('Product not found in this store', 404);
 
-            // A concurrent winner might have committed while we waited on the account.
+            // The account lock serializes enrollment. This first consistent read
+            // starts its snapshot after the lock, without locking missing link gaps.
             const [[link]] = await db.execute(`
                 SELECT CAST(c.id AS CHAR) AS id FROM mh_customer_links l
                 LEFT JOIN customers c ON c.id=l.customer_id AND c.store_id=l.store_id AND c.tenant_id=?
-                WHERE l.account_id=CAST(? AS UNSIGNED) AND l.store_id=? FOR SHARE`, [tenant, account, store]);
+                WHERE l.account_id=CAST(? AS UNSIGNED) AND l.store_id=?`, [tenant, account, store]);
             if (link) {
                 if (!link.id || !Number.isSafeInteger(Number(link.id))) throw denied();
                 return;
