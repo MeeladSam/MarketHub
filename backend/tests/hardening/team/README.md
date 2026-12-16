@@ -34,7 +34,7 @@ events_statements_summary_by_digest, events_statements_histogram_global and
 events_transactions_summary_global_by_event_name. Never give PROCESS to the app user.
 
 Run separately from repository root with NODE_ENV=test. Use fresh fixtures per run.
-The browser check also requires MARKETHUB_BROWSER_PACKAGE pointing to playwright-core,
+The browser check now requires migration 013 and INSERT on customers. See ../customer/README.md. It also requires MARKETHUB_BROWSER_PACKAGE pointing to playwright-core,
 CHROME_EXECUTABLE, the frontend dependencies and a separate schema.
 
     node --env-file=<private-file> --test backend/tests/hardening/team/operations.test.js
