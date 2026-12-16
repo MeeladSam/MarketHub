@@ -52,12 +52,31 @@ async function main() {
         apiProcess = runApi();
         await waitFor(api + '/api/ready', apiProcess);
         vite = spawn(process.execPath, ['node_modules/vite/bin/vite.js', '--host', '127.0.0.1', '--port', String(frontPort), '--strictPort'],
-            { cwd: frontend, env: { ...process.env, VITE_API_URL: api }, stdio: 'ignore', windowsHide: true });
+            { cwd: frontend, env: { ...process.env, VITE_API_URL: api, VITE_ENABLE_ACCOUNT_MANAGEMENT: 'true' }, stdio: 'ignore', windowsHide: true });
         await waitFor(web, vite);
         browser = await chromium.launch({ headless: true, executablePath: process.env.CHROME_EXECUTABLE || undefined,
             args: ['--no-first-run', '--disable-background-networking', '--disable-gpu'] });
         const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
         page.setDefaultTimeout(12000);
+        const errors = [];
+        page.on('pageerror', error => errors.push(error.name));
+        page.on('console', item => { if (item.type() === 'error') errors.push('console'); });
+        page.on('response', response => {
+            if (response.status() >= 400) errors.push('HTTP ' + response.status());
+        });
+        page.on('requestfailed', request => {
+            if (!request.failure()?.errorText.includes('ABORTED')) errors.push('network');
+        });
+        const button = name => page.getByRole('button', { name, exact: true });
+        async function mobile(section) {
+            const width = await page.evaluate(() => document.documentElement.scrollWidth);
+            if (width > 390) {
+                console.log(await page.evaluate(() => [...document.querySelectorAll('main *')]
+                    .filter(el => el.getBoundingClientRect().right > 390 && !el.closest('table'))
+                    .slice(0, 8).map(el => [el.tagName, el.className, el.offsetWidth])));
+            }
+            assert.ok(width <= 390, section + ' overflow: ' + width);
+        }
         const buyerEmail = randomUUID() + '@example.invalid';
         const sellerEmail = randomUUID() + '@example.invalid';
         const pass = 'Browser-' + randomUUID() + '-Demo1!';
@@ -85,6 +104,9 @@ async function main() {
         const [seller] = await sql.execute("INSERT INTO mh_accounts (email,full_name,password_hash,role) VALUES (?, 'Browser merchant', ?, 'merchant')",
             [sellerEmail, await hashPassword(pass)]);
         await sql.execute("INSERT INTO mh_store_grants VALUES (?,1,'orders:read'),(?,1,'orders:fulfill')", [seller.insertId, seller.insertId]);
+        await button('My Profile').click();
+        await page.locator('#profileName').waitFor();
+        await mobile('profile');
         await stop(apiProcess);
         apiProcess = runApi();
         await waitFor(api + '/api/ready', apiProcess);
@@ -150,7 +172,52 @@ async function main() {
         assert.ok(dashboard.data.overview);
         assert.ok(Array.isArray(dashboard.data.trend));
 
-        console.log('Analytics browser integration: PASSED');
+        await page.getByRole('heading', { name: 'Sales Analytics' }).waitFor();
+        await mobile('analytics');
+        await sql.execute("INSERT INTO mh_store_grants VALUES (?,1,'products:read'),(?,1,'products:write')",
+            [seller.insertId, seller.insertId]);
+        await button('Products').click();
+        await button('Add Product').click();
+        const sku = randomUUID();
+        for (const [name, value] of Object.entries({ sku, title: 'Browser item', category: 'Fixture', price: '4.50', stockQty: '5' })) {
+            await page.locator('input[name=' + name + ']').fill(value);
+        }
+        await button('Save Product').click();
+        const itemRow = page.getByRole('row').filter({ hasText: sku });
+        await itemRow.waitFor();
+        await mobile('products');
+        await itemRow.getByText('Edit', { exact: true }).click();
+        await page.locator('input[name=title]').fill('Browser edited item');
+        await button('Update Product').click();
+        await itemRow.getByText('Browser edited item').waitFor();
+        await button('Inventory').click();
+        await itemRow.getByText('Adjust Stock').click();
+        await page.getByPlaceholder('Example: 10 or -5').fill('-2');
+        await page.getByPlaceholder('Example: New shipment').fill('Browser adjustment');
+        await button('Save Adjustment').click();
+        await page.getByText('Stock updated successfully!').waitFor();
+        await mobile('inventory');
+        await button('Products').click();
+        page.once('dialog', dialog => dialog.accept());
+        await itemRow.getByText('Archive', { exact: true }).click();
+        await page.getByText('Product archived successfully!').waitFor();
+        const [[product]] = await sql.execute('SELECT stock_qty, is_active FROM products WHERE store_id=1 AND sku=?', [sku]);
+        assert.deepEqual(product, { stock_qty: 3, is_active: 0 });
+        await button('Logout').click();
+        const adminEmail = randomUUID() + '@example.invalid';
+        await sql.execute("INSERT INTO mh_accounts(email,full_name,password_hash,role) VALUES (?,'Admin fixture',?,'admin')",
+            [adminEmail, await hashPassword(pass)]);
+        await login(page, adminEmail);
+        await page.locator('#accountId').fill(String(seller.insertId));
+        await button('Find Account').click();
+        await button('Deactivate Account').waitFor();
+        await mobile('accounts');
+        await button('Monitoring').click();
+        await page.getByText('System Monitoring').waitFor();
+        await page.getByText('Connected', { exact: true }).first().waitFor();
+        await mobile('monitoring');
+        assert.deepEqual(errors, []);
+        console.log('PASS profile accounts products edit stock archive analytics monitoring mobile console and network');
         await page.getByRole('button', { name: 'Logout', exact: true }).click();
         await page.getByRole('heading', { name: 'Login' }).waitFor();
         const [payments] = await sql.execute('SELECT provider, status FROM payments WHERE checkout_order_id IN (?,?) ORDER BY checkout_order_id',

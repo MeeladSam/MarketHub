@@ -1,12 +1,12 @@
-﻿import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import './analytics.css';
 
 const API = (import.meta.env.VITE_API_URL || 'http://localhost:5000').replace(/\/+$/, '');
 
 
 
-const initialStart = '2026-08-01';
-const initialEnd = '2026-08-31';
+const initialEnd = new Date().toISOString().slice(0, 10);
+const initialStart = new Date(Date.now() - 29 * 86400000).toISOString().slice(0, 10);
 
 const statusColors = {
   pending: '#f59e0b',
@@ -164,7 +164,7 @@ export default function AnalyticsPage({ token, storeId }) {
   const overview = data?.overview || {};
   const currency = data?.currency || 'ILS';
   const trend = data?.trend || [];
-  const topProducts = data?.topProducts || [];
+  const topProducts = useMemo(() => data?.topProducts || [], [data]);
   const statuses = data?.statuses || [];
 
   const maximumUnits = useMemo(
@@ -335,9 +335,14 @@ export default function AnalyticsPage({ token, storeId }) {
               </section>
             </div>
 
+            {data.events && <section className="analytics-panel">
+              <h2>Store events</h2>
+              {data.events.length === 0 && <p>No events in this period.</p>}
+              {data.events.map(row => <p key={row.eventType}>{row.eventType} · {formatNumber(row.total)}</p>)}
+            </section>}
             <footer className="analytics-footer">
               Reporting period: {data.period.startDate} to {data.period.endDate}
-              {' Â· '}Revenue is based on eligible captured payments.
+              {' · '}Captured payments include mock cards and collected COD in the current store currency. Dates use order creation.
             </footer>
           </>
         )}
@@ -345,4 +350,3 @@ export default function AnalyticsPage({ token, storeId }) {
     </main>
   );
 }
-

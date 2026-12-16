@@ -1,4 +1,3 @@
-
 /* MarketHub - Customer and Account Interfaces */
 
 .app-shell {
@@ -379,3 +378,12 @@
 .app-content--orders .mh-page .mh-page-heading h1 { font-size: clamp(1.8rem,4vw,2.55rem); margin: 0; }
 .app-content--orders .mh-page .mh-card h2 { font-size: 1.125rem; }
 .app-content--orders input[type=checkbox], .app-content--orders input[type=radio] { width: auto; min-height: auto; padding: 0; }
+
+.stock-pages { display: flex; flex-wrap: wrap; gap: .5rem; margin: 1rem 0; }
+.products-table-wrapper, .inventory-table-wrapper { max-width: 100%; overflow-x: auto; }
+.app-content--orders > section > form { margin: 1rem auto; max-width: 30rem; padding-inline: 1rem; }
+.app-content--orders .products-page, .app-content--orders .inventory-page { min-width: 0; }
+@media (max-width: 600px) {
+  .app-content--orders .products-page, .app-content--orders .inventory-page { padding: 1rem; }
+  .product-filters, .inventory-filters { flex-wrap: wrap; }
+}

@@ -1,4 +1,7 @@
-﻿import AnalyticsPage from './features/analytics/AnalyticsPage.jsx'
+import ProductsPage from './features/product-management/ProductsPage.jsx'
+import InventoryPage from './features/inventory/InventoryPage.jsx'
+import MonitoringPage from './features/monitoring/MonitoringPage.jsx'
+import AnalyticsPage from './features/analytics/AnalyticsPage.jsx'
 
 import { useState, useEffect, useContext } from 'react'
 
@@ -22,6 +25,9 @@ const pages = [
   'cart',
   'accounts',
   'analytics',
+  'products',
+  'inventory',
+  'monitoring',
   ...orderPages
 ]
 
@@ -125,7 +131,7 @@ function MarketHubApp() {
     }
   }, [])
 
-  function navigate(nextPage, search = ['cart', 'profile', 'analytics', ...orderPages].includes(nextPage) ? orderSearch(orderStore()) : '') {
+  function navigate(nextPage, search = ['cart', 'profile', 'analytics', 'products', 'inventory', ...orderPages].includes(nextPage) ? orderSearch(orderStore()) : '') {
     const url = '/' + nextPage + search
     if (window.location.pathname + window.location.search !== url) window.history.pushState({}, '', url)
     setRoute({ page: nextPage })
@@ -149,7 +155,7 @@ function MarketHubApp() {
   }
 
   function handleLoginSuccess(loggedInUser) {
-    if (page === 'analytics' || orderPages.includes(page) || (page === 'cart' && orderStore())) return
+    if (['products', 'inventory', 'analytics', 'monitoring'].includes(page) || orderPages.includes(page) || (page === 'cart' && orderStore())) return
     if (
       loggedInUser.role === 'admin' &&
       accountManagementEnabled
@@ -179,7 +185,11 @@ function MarketHubApp() {
         }} />
     }
 
-    if (page === 'analytics') {
+    if (page === 'monitoring') {
+      return user.role === 'admin' ? <MonitoringPage token={token} /> : <p role="alert">Access denied.</p>
+    }
+    if (['products', 'inventory', 'analytics'].includes(page)) {
+      const StorePage = { products: ProductsPage, inventory: InventoryPage, analytics: AnalyticsPage }[page]
       if (user.role !== 'merchant') {
         return <p role="alert">Access denied.</p>
       }
@@ -192,7 +202,7 @@ function MarketHubApp() {
             event.preventDefault()
             const selected = new FormData(event.currentTarget).get('storeId')
             if (orderStore(orderSearch(selected))) {
-              navigate('analytics', orderSearch(selected))
+              navigate(page, orderSearch(selected))
             }
           }}>
             <label>
@@ -202,7 +212,7 @@ function MarketHubApp() {
             </label>
             <button type="submit">Select Store</button>
           </form>
-          {storeId && <AnalyticsPage key={user.id + ':' + storeId}
+          {storeId && <StorePage key={user.id + ':' + storeId}
             token={token} storeId={storeId} />}
         </section>
       )
@@ -294,6 +304,11 @@ function MarketHubApp() {
                   Sales Analytics
                 </button>
               )}
+              {user.role === 'merchant' && <>
+                <button type="button" onClick={() => navigate('products')}>Products</button>
+                <button type="button" onClick={() => navigate('inventory')}>Inventory</button>
+              </>}
+              {user.role === 'admin' && <button type="button" onClick={() => navigate('monitoring')}>Monitoring</button>}
               {canManageAccounts && (
                 <button
                   type="button"
@@ -316,7 +331,7 @@ function MarketHubApp() {
         </nav>
       </header>
 
-      <main className={orderPages.includes(page) && isAuthenticated ? "app-content app-content--orders" : "app-content"}>
+      <main className={[...orderPages, 'products', 'inventory', 'analytics', 'monitoring'].includes(page) && isAuthenticated ? "app-content app-content--orders" : "app-content"}>
         {isAuthenticated && (
           <p className="welcome-message">
             Signed in as {user.fullName}
@@ -348,4 +363,3 @@ function App() {
 }
 
 export default App
-
