@@ -1,12 +1,15 @@
 ﻿const express = require('express');
 const cors = require('cors');
 const { mountOrderIntegration } = require('./features/order-integration/order-integration');
+const { mountMonitoring } = require('./features/monitoring/monitoring.routes');
+const { monitoringMiddleware } = require('./features/monitoring/monitoring.middleware');
 const { mountProducts } = require('./features/product-management/product.routes');
 const { mountAnalyticsIntegration } = require('./features/analytics/analytics.routes');
 
 function createApp(orderDependencies) {
     const app = express();
     app.use(cors({ origin: process.env.FRONTEND_ORIGIN || 'http://localhost:5173' }));
+    app.use(monitoringMiddleware);
     app.use(express.json());
     app.use((error, req, res, next) => {
         if (error.type === 'entity.parse.failed') return res.status(400).json({ message: 'Invalid JSON body' });
@@ -30,6 +33,7 @@ function createApp(orderDependencies) {
         mountOrderIntegration(app, orderDependencies);
         mountAnalyticsIntegration(app, orderDependencies);
         mountProducts(app, orderDependencies);
+        mountMonitoring(app, orderDependencies);
         const { createCartRouter } = require('./routes/cart.routes');
         app.use('/api/cart', createCartRouter(orderDependencies.cartService));
         if (orderDependencies.authService) {

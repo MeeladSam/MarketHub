@@ -12,6 +12,9 @@ const { createProfileService } = require('./services/profile.service');
 const { createTenantService } = require('./services/tenant.service');
 const { createCartService } = require('./services/cart.service');
 
+const monitor = require('./features/monitoring/database-monitor.service');
+const replica = require('./config/replica');
+
 const administratorRoles = ['admin'];
 
 async function composeApplication() {
@@ -28,7 +31,7 @@ async function composeApplication() {
     ]);
     async function close() {
         if (redis.isOpen) redis.destroy();
-        await pool.end();
+        await Promise.all([monitor.stop(), replica?.end(), pool.end()]);
     }
     try {
         // These probes require the exact schema used by the authenticated routes.
@@ -53,6 +56,7 @@ async function composeApplication() {
             cartService: createCartService(cartRepository, cartAccessRepository),
             cartCleanup: cartRepository
         });
+        monitor.start();
         return { app, close };
     } catch (error) {
         await close();
