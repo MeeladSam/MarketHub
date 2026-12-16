@@ -15,12 +15,15 @@ function CartContent({ storeId, token }) {
   const [message, setMessage] = useState('')
 
   const busy = useRef(false)
+  // Keep a retry key only while the outcome of this particular add is unknown.
+  const pendingAdd = useRef(null)
 
   const cartUrl =
     `/api/cart/${encodeURIComponent(storeId)}`
 
   const request = useCallback(
-    (method, path = '', body, signal) => apiRequest(cartUrl + path, { method, body, signal, token }),
+    (method, path = '', body, signal, idempotencyKey) =>
+      apiRequest(cartUrl + path, { method, body, signal, token, idempotencyKey }),
     [cartUrl, token]
   )
 
@@ -57,13 +60,23 @@ function CartContent({ storeId, token }) {
     setMessage('')
 
     try {
-      const data = await request(method, path, body)
+      if (method === 'POST') {
+        const signature = JSON.stringify(body)
+        if (pendingAdd.current?.signature !== signature) {
+          pendingAdd.current = { signature, key: crypto.randomUUID() }
+        }
+      } else {
+        pendingAdd.current = null
+      }
+      const data = await request(method, path, body, undefined, pendingAdd.current?.key)
+      pendingAdd.current = null
 
       setCart(data.cart)
       setMessage(data.message)
 
       return true
     } catch (err) {
+      if (err.status >= 400 && err.status < 500) pendingAdd.current = null
       setError(err.message)
       return false
     } finally {

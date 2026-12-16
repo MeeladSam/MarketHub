@@ -46,7 +46,7 @@ async function main() {
         const frontend = path.join(repo, 'frontend');
         const backend = path.join(repo, 'backend');
         const env = { ...process.env, PORT: String(apiPort), BIND_HOST: '127.0.0.1', FRONTEND_ORIGIN: web,
-            MARKETHUB_IDENTITY_SCHEMA: 'proposed-v1', REDIS_URL: process.env.MARKETHUB_TEST_REDIS_URL,
+            MARKETHUB_IDENTITY_SCHEMA: 'proposed-v1', MARKETHUB_CUSTOMER_PROVISIONING_STORES: '1:1', REDIS_URL: process.env.MARKETHUB_TEST_REDIS_URL,
             CHECKOUT_IDEMPOTENCY_ENABLED: 'true', MARKETHUB_REDIS_PREFIX: 'markethub:browser:' + randomUUID() };
         const runApi = () => spawn(process.execPath, ['src/server.js'], { cwd: backend, env, stdio: 'ignore', windowsHide: true });
         apiProcess = runApi();
@@ -97,10 +97,12 @@ async function main() {
         await page.getByRole('button', { name: 'Create Account' }).click();
         await page.getByRole('button', { name: 'Go to Login' }).click();
         const buyer = await login(page, buyerEmail);
-        const [customer] = await sql.execute(`INSERT INTO customers (tenant_id,store_id,email,first_name,last_name,country_code,created_at)
-            VALUES (1,1,?,'Browser','Fixture','PS',NOW())`, [buyerEmail]);
         await sql.execute('INSERT IGNORE INTO mh_store_access (store_id) VALUES (1)');
-        await sql.execute('INSERT INTO mh_customer_links VALUES (?,1,?)', [buyer.user.id, customer.insertId]);
+        const buyerLinks = async () => (await sql.execute(`SELECT c.id FROM mh_customer_links l
+            JOIN customers c ON c.id=l.customer_id AND c.store_id=l.store_id
+            JOIN stores s ON s.id=c.store_id AND s.tenant_id=c.tenant_id
+            WHERE l.account_id=? AND l.store_id=1 AND c.email=?`, [buyer.user.id, buyerEmail]))[0];
+        assert.equal((await buyerLinks()).length, 0);
         const [seller] = await sql.execute("INSERT INTO mh_accounts (email,full_name,password_hash,role) VALUES (?, 'Browser merchant', ?, 'merchant')",
             [sellerEmail, await hashPassword(pass)]);
         await sql.execute("INSERT INTO mh_store_grants VALUES (?,1,'orders:read'),(?,1,'orders:fulfill')", [seller.insertId, seller.insertId]);
@@ -116,9 +118,17 @@ async function main() {
         await page.getByLabel('Store ID').fill('1');
         await page.getByRole('button', { name: 'Select Store' }).click();
         assert.match(page.url(), /\/cart\?storeId=1$/);
+        const keys = new Set();
         async function addAndCheckout(product, mock) {
+            const added = page.waitForResponse(r => r.url() === api + '/api/cart/1/items' && r.request().method() === 'POST');
             await page.locator('#productId').fill(String(product));
             await page.getByRole('button', { name: 'Add to Cart', exact: false }).click();
+            const response = await added;
+            assert.equal(response.status(), 200);
+            const key = response.request().headers()['idempotency-key'];
+            assert.ok(key && !keys.has(key));
+            keys.add(key);
+            assert.equal((await buyerLinks()).length, 1);
             await page.getByText('Total Items: 1', { exact: true }).waitFor();
             await page.getByRole('button', { name: 'Checkout', exact: true }).click();
             await page.getByLabel('City', { exact: true }).fill('Nablus');
@@ -132,12 +142,18 @@ async function main() {
         const online = await addAndCheckout(101, true);
         await page.getByRole('button', { name: 'Back to cart' }).click();
         const cod = await addAndCheckout(102, false);
+        const [owned] = await sql.execute(`SELECT customer_id, order_number FROM orders
+            WHERE id IN (?,?) AND tenant_id=1 AND store_id=1 ORDER BY id`, [online, cod]);
+        const [link] = await buyerLinks();
+        assert.deepEqual(owned.map(o => o.customer_id), [link.id, link.id]);
         const confirmation = page.url();
         await page.reload();
         const loggedBack = await login(page, buyerEmail);
         await page.getByRole('heading', { name: 'Order received' }).waitFor();
         await page.getByRole('button', { name: 'View My Orders', exact: true }).click();
         assert.match(page.url(), /\/customer-orders\?storeId=1&orderId=/);
+        await page.locator('dialog').getByText(owned[1].order_number, { exact: false }).first().waitFor();
+        console.log('PASS registration with zero links, first add, one linked customer, two owned orders and history');
         await page.goto(confirmation);
         await login(page, sellerEmail);
         await page.getByRole('alert').filter({ hasText: 'unavailable for your account' }).waitFor();

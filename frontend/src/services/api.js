@@ -17,7 +17,8 @@ export async function apiRequest(
     method = 'GET',
     token,
     body,
-    signal
+    signal,
+    idempotencyKey
   } = {}
 ) {
   const headers = {
@@ -27,6 +28,8 @@ export async function apiRequest(
   if (body !== undefined) {
     headers['Content-Type'] = 'application/json'
   }
+
+  if (idempotencyKey) headers['Idempotency-Key'] = idempotencyKey
 
   if (token) {
     headers.Authorization = `Bearer ${token}`
