@@ -24,6 +24,7 @@ function mountProducts(app, { userRepository, tenantService }) {
                 const [[scope]] = await pool.execute(
                     'SELECT tenant_id AS tenantId, id AS storeId FROM stores WHERE id = ?', [storeId]);
                 if (!scope) return res.status(403).json({ message: 'Store access denied' });
+                // Store is already verified by the grant. Never accept a caller-supplied tenant.
                 const id = req.params.productId;
                 if (id !== undefined && (!/^[1-9]\d*$/.test(id) || !Number.isSafeInteger(Number(id)))) {
                     return res.status(400).json({ message: 'Invalid product ID' });

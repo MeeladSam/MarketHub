@@ -64,8 +64,6 @@ function validateProductData(data) {
   if (
     !['number', 'string'].includes(typeof data.price) ||
     !/^\d+(?:\.\d{1,2})?$/.test(String(data.price)) ||
-    data.price === null ||
-    data.price === '' ||
     !Number.isFinite(price) ||
     price < 0 ||
     price > 99999999.99 ||
@@ -169,6 +167,8 @@ async function updateProduct(productId, data) {
   const affectedRows = await saveProduct(() =>
     productRepository.updateProduct({
       ...product,
+      // Metadata edits must not undo a concurrent archive.
+      isActive: data.isActive === undefined ? null : product.isActive,
       productId: id
     })
   );

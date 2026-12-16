@@ -131,6 +131,8 @@ test('Merchant inventory, checkout, payment analytics and partition scope', asyn
         await add();
         const q = await quote();
         await merchant(product, 200, 'DELETE');
+        await merchant(product, 200, 'PUT', { ...metadata, isActive: undefined, title: 'Amended' });
+        assert.equal((await state()).active, 0);
         await add(404);
         await quote(409);
         await checkout(q, randomUUID(), 409);

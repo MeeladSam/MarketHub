@@ -56,9 +56,12 @@ function createIdentityRepository(pool) {
                 if (changes.role && changes.role !== target.role) {
                     await connection.execute('DELETE FROM mh_store_grants WHERE account_id = CAST(? AS UNSIGNED)', [targetId]);
                 }
-                await connection.execute('UPDATE mh_accounts SET session_generation = session_generation + (role <> ? OR is_active <> ?), role = ?, is_active = ? WHERE id = CAST(? AS UNSIGNED)',
-                    [changes.role ?? target.role, changes.isActive ?? target.isActive,
-                        changes.role ?? target.role, changes.isActive ?? target.isActive, targetId]);
+                const role = changes.role ?? target.role;
+                const active = changes.isActive ?? target.isActive;
+                // 009's trigger also covers updates outside the app. Both use the previous generation.
+                await connection.execute(
+                    'UPDATE mh_accounts SET session_generation = session_generation + ?, role = ?, is_active = ? WHERE id = CAST(? AS UNSIGNED)',
+                    [Number(role !== target.role || active !== target.isActive), role, active, targetId]);
                 return fetchAccount(connection, targetId);
             });
         }

@@ -38,7 +38,13 @@ test('Operations access in the composed application', async t => {
         if (status === 200) {
             assert.equal(response.headers.get('cache-control'), 'no-store');
             assert.equal(data.data.database.status, 'connected');
-            assert.ok(data.data.databaseOperations.alerting);
+            const operations = data.data.databaseOperations;
+            assert.ok(operations.alerting);
+            if (process.env.MONITOR_DB_ENABLED === 'true') {
+                assert.equal(operations.status, 'healthy');
+                assert.ok(operations.sampleCount > 0);
+                assert.equal(operations.latest.server.uuid, undefined);
+            }
         }
     }
     await t.test('Reject anonymous access', async () => {

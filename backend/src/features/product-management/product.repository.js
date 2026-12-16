@@ -93,7 +93,7 @@ async function updateProduct(product) {
          title = ?,
          category = ?,
          price = ?,
-         is_active = ?
+         is_active = COALESCE(?, is_active)
      WHERE id = ?
        AND tenant_id = ?
        AND store_id = ?`,
