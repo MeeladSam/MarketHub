@@ -4,7 +4,7 @@ const pool = require('../../config/database');
 const { mutateStock } = require('../inventory/stock-mutation');
 
 // Retrieve products belonging to a specific tenant and store
-async function getProducts(tenantId, storeId) {
+async function getProducts(tenantId, storeId, beforeId = null) {
   const indexHint = process.env.PRODUCT_INDEX_ENABLED === 'true'
     ? 'FORCE INDEX (idx_products_tenant_store_id)'
     : '';
@@ -14,10 +14,10 @@ async function getProducts(tenantId, storeId) {
        id, tenant_id, store_id, sku, title,
        category, price, stock_qty, is_active, created_at
      FROM products ${indexHint}
-     WHERE tenant_id = ? AND store_id = ?
+     WHERE tenant_id = ? AND store_id = ? ${beforeId ? "AND id < ?" : ""}
      ORDER BY id DESC
      LIMIT 50`,
-    [tenantId, storeId]
+    beforeId ? [tenantId, storeId, beforeId] : [tenantId, storeId]
   );
 
   return rows;
@@ -117,7 +117,29 @@ async function deleteProduct(tenantId, storeId, productId) {
   return result.affectedRows;
 }
 
+async function inventorySummary({ tenantId, storeId }) {
+  const [[summary]] = await pool.execute(
+    `SELECT COUNT(*) AS totalProducts, COALESCE(SUM(stock_qty),0) AS totalUnits,
+            COUNT(CASE WHEN stock_qty BETWEEN 1 AND 10 THEN 1 END) AS lowStock,
+            COUNT(CASE WHEN stock_qty = 0 THEN 1 END) AS outOfStock
+     FROM products WHERE tenant_id = ? AND store_id = ?`, [tenantId, storeId]);
+  return summary;
+}
+
+async function recentMovements({ tenantId, storeId }) {
+  const [rows] = await pool.execute(
+    `SELECT m.id, m.product_id, p.title AS product_title, p.sku, m.movement_type,
+            m.quantity_change, m.quantity_before, m.quantity_after, m.reason, m.created_at
+     FROM inventory_movements m JOIN products p ON p.id = m.product_id
+       AND p.tenant_id = m.tenant_id AND p.store_id = m.store_id
+     WHERE m.tenant_id = ? AND m.store_id = ?
+     ORDER BY m.created_at DESC, m.id DESC LIMIT 100`, [tenantId, storeId]);
+  return rows;
+}
+
 module.exports = {
+  inventorySummary,
+  recentMovements,
   getProducts,
   storeBelongsToTenant,
   createProduct,

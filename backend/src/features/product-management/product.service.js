@@ -11,12 +11,16 @@ function isValidId(id) {
   return Number.isSafeInteger(id) && id > 0;
 }
 
-async function getProducts(tenantId, storeId) {
+async function getProducts(tenantId, storeId, beforeId) {
   if (!isValidId(tenantId) || !isValidId(storeId)) {
     throw createError('Invalid tenant or store ID', 400);
   }
 
-  return productRepository.getProducts(tenantId, storeId);
+  if (beforeId !== undefined && (typeof beforeId !== 'string' ||
+      !/^[1-9]\d*$/.test(beforeId) || !isValidId(Number(beforeId)))) {
+    throw createError('Invalid product cursor', 400);
+  }
+  return productRepository.getProducts(tenantId, storeId, beforeId);
 }
 
 // Shared validation for creating and updating products

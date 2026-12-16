@@ -76,7 +76,14 @@ test('Merchant inventory, checkout, payment analytics and partition scope', asyn
     }
     await t.test('Stock deltas reconcile and invalid changes leave no movement or outbox record', async () => {
         assert.ok((await merchant(products)).data.some(row => row.id === id));
+        await shop(products + '/movements', 403);
+        await merchant(products + '?before=bad', 400);
+        assert.ok((await merchant(products + '?before=' + id)).data.every(row => row.id < id));
+        const summary = (await merchant(products + '/summary')).data;
         await adjust(3);
+        assert.equal(Number((await merchant(products + '/summary')).data.totalUnits), Number(summary.totalUnits) + 3);
+        const movements = (await merchant(products + '/movements')).data;
+        assert.ok(movements.some(row => row.product_id === id && row.quantity_change === 3));
         await adjust(-2);
         for (const n of [0, 1.5, '1', true]) await adjust(n, 400);
         await adjust(-6, 409);

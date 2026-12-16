@@ -5,6 +5,7 @@ const pool = require('../../config/database');
 const { runTransaction } = require('../../config/run-transaction');
 const { mutateStock } = require('../inventory/stock-mutation');
 const service = require('./product.service');
+const repository = require('./product.repository');
 
 function mountProducts(app, { userRepository, tenantService }) {
     const { requireActiveAccount, requireRoles } = createAuthorization(userRepository);
@@ -27,7 +28,7 @@ function mountProducts(app, { userRepository, tenantService }) {
                 if (id !== undefined && (!/^[1-9]\d*$/.test(id) || !Number.isSafeInteger(Number(id)))) {
                     return res.status(400).json({ message: 'Invalid product ID' });
                 }
-                const data = await operation(scope, Number(id), req.body || {});
+                const data = await operation(scope, Number(id), req.body || {}, req.query);
                 return res.status(status).json({ success: true, data });
             } catch (error) {
                 const known = [400, 403, 404, 409].includes(error.statusCode);
@@ -38,8 +39,10 @@ function mountProducts(app, { userRepository, tenantService }) {
         }];
     }
 
-    app.get(products, ...endpoint('products:read', ({ tenantId, storeId }) =>
-        service.getProducts(tenantId, storeId)));
+    app.get(products, ...endpoint('products:read', ({ tenantId, storeId }, id, input, query) =>
+        service.getProducts(tenantId, storeId, query.before)));
+    app.get(products + '/summary', ...endpoint('products:read', repository.inventorySummary));
+    app.get(products + '/movements', ...endpoint('products:read', repository.recentMovements));
     app.post(products, ...endpoint('products:write', (scope, id, input) =>
         service.createProduct({ ...input, ...scope }), 201));
     app.put(products + '/:productId', ...endpoint('products:write', (scope, id, input) => {
