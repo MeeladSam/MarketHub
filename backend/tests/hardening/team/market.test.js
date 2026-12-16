@@ -171,8 +171,11 @@ test('Merchant inventory, checkout, payment analytics and partition scope', asyn
         assert.equal(payments.n, 2);
     });
     await t.test('Partition selection across a year boundary and tenant-filtered dashboard', async () => {
-        await sql.query(`INSERT INTO events_partitioned VALUES (11,1,1,'visit','2025-12-31'),
+        const sync = process.env.MARKETHUB_TEST_EVENT_SYNC === '1';
+        const target = sync ? 'events' : 'events_partitioned';
+        await sql.query(`INSERT INTO ${target} VALUES (11,1,1,'visit','2025-12-31'),
             (12,1,1,'visit','2026-01-01'),(13,2,2,'visit','2026-01-01')`);
+        if (sync) await sql.query('CALL sync_partitioned_events()');
         const data = await merchant(dashboard + '?startDate=2025-12-31&endDate=2026-01-01');
         assert.deepEqual(data.data.events, [{ eventType: 'visit', total: 2 }]);
         for (const [start, partitions] of [['2026-01-01','p2026'], ['2025-12-31','p2025,p2026']]) {

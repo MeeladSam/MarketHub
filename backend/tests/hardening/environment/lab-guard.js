@@ -38,6 +38,10 @@ function grantTargets(grants, database, { guardSchema = database, allowDdl = fal
     return grants.every((statement) => {
         if (/\bWITH GRANT OPTION\b|\bWITH ADMIN OPTION\b|^GRANT PROXY\b/i.test(statement)) return false;
         if (/^GRANT USAGE ON \*\.\* TO /i.test(statement)) return true;
+        if (/^GRANT EXECUTE ON PROCEDURE /i.test(statement)) {
+            const routine = statement.match(/^GRANT EXECUTE ON PROCEDURE `([^`]+)`\.`sync_partitioned_events` TO /i);
+            return Boolean(routine && unescape(routine[1]) === database);
+        }
         const grant = statement.match(/^GRANT\s+(.+?)\s+ON\s+`([^`]+)`\.(\*|`[^`]+`)\s+TO\s+/i);
         if (!grant) return false;
         const [, permissions, schema, target] = grant;
