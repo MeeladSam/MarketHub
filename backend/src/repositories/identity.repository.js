@@ -1,3 +1,4 @@
+const { createProvisioning, enrollmentPolicy } = require('./customer-provisioning');
 const { runTransaction } = require('../config/run-transaction');
 const { validateAccountId } = require('../utils/account.validation');
 const { AuthError } = require('../services/auth.service');
@@ -84,6 +85,7 @@ function createIdentityRepository(pool) {
         userRepository,
         customerIdentityRepository: { findCustomerScope },
         cartAccessRepository: {
+            ...createProvisioning(pool, enrollmentPolicy(process.env.MARKETHUB_CUSTOMER_PROVISIONING_STORES)),
             async canAccessStore(account, store) { return Boolean(await findCustomerScope(account, store)); },
             async productExistsInStore(store, product) {
                 const [[found]] = await pool.execute(`SELECT p.id FROM products p

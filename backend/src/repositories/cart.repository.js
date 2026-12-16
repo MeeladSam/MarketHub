@@ -8,6 +8,14 @@ const DEFAULT_TTL = 7 * 24 * 60 * 60;
 const REVISION_FIELD = '@revision';
 
 const ADD_ITEM_SCRIPT = `
+    local signature = ARGV[1] .. ':' .. ARGV[2]
+    if KEYS[2] then
+        local previous = redis.call('GET', KEYS[2])
+        if previous then
+            if previous ~= signature then return -2 end
+            return 1
+        end
+    end
     local current = tonumber(
         redis.call('HGET', KEYS[1], ARGV[1]) or '0'
     )
@@ -27,6 +35,7 @@ const ADD_ITEM_SCRIPT = `
         'EXPIRE', KEYS[1], ARGV[4]
     )
 
+    if KEYS[2] then redis.call('SET', KEYS[2], signature, 'EX', math.min(600, tonumber(ARGV[4]))) end
     return quantity
 `;
 
@@ -153,10 +162,12 @@ function createCartRepository(
         storeId,
         userId,
         productId,
-        quantity
+        quantity,
+        requestKey
     ) {
+        const cartKey = getKey(storeId, userId);
         return redisClient.eval(ADD_ITEM_SCRIPT, {
-            keys: [getKey(storeId, userId)],
+            keys: requestKey ? [cartKey, cartKey + ':add:' + requestKey] : [cartKey],
             arguments: [
                 String(productId),
                 String(quantity),

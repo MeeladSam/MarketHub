@@ -39,6 +39,20 @@ async function composeApplication() {
                           m.id AS movementId, o.id AS outboxId
             FROM mh_accounts a, mh_customer_links l, mh_store_grants g, mh_store_access s,
                  checkout_requests r, payments p, inventory_movements m, product_sync_outbox o LIMIT 0`);
+        if (process.env.MARKETHUB_CUSTOMER_PROVISIONING_STORES) {
+            const [keys] = await pool.query(`SELECT table_name AS child, referenced_table_name AS parent,
+                GROUP_CONCAT(CONCAT(column_name,'=',referenced_column_name) ORDER BY ordinal_position) AS pairs
+                FROM information_schema.key_column_usage
+                WHERE table_schema=DATABASE() AND referenced_table_schema=DATABASE()
+                  AND constraint_name IN ('fk_customer_store_tenant','fk_link_store_customer')
+                GROUP BY table_name, referenced_table_name, constraint_name`);
+            const installed = (child, parent, pairs) =>
+                keys.some(row => row.child === child && row.parent === parent && row.pairs === pairs);
+            if (!installed('customers', 'stores', 'store_id=id,tenant_id=tenant_id') ||
+                !installed('mh_customer_links', 'customers', 'store_id=store_id,customer_id=id')) {
+                throw new Error('Automatic customer enrollment requires migration 013');
+            }
+        }
         await redis.connect();
         await ready();
         const { userRepository, tenantRepository, customerIdentityRepository, cartAccessRepository } = createIdentityRepository(pool);

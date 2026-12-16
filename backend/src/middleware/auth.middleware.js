@@ -68,7 +68,8 @@ async function authenticate(req, res, next) {
 
         req.user = {
             id: decoded.sub,
-            sessionId: decoded.sid
+            sessionId: decoded.sid,
+            generation: decoded.generation
         };
 
         return next();

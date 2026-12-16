@@ -24,7 +24,7 @@ function createCartService(
         throw new Error('Invalid cart access repository');
     }
 
-    async function requireAccess(userId, storeId) {
+    async function requireAccess(userId, storeId, intent) {
         if (!userId) {
             throw new CartError(
                 'Authentication required',
@@ -42,6 +42,12 @@ function createCartService(
             );
 
         if (allowed !== true) {
+            if (intent === 'read' && await accessRepository.canStart?.(user, store)) {
+                return { storeId: store, empty: true };
+            }
+            if (intent === 'add' && accessRepository.provision) {
+                return { storeId: store, userId: user, provision: true };
+            }
             throw new CartError(
                 'Store access denied',
                 403
@@ -86,10 +92,8 @@ function createCartService(
     }
 
     async function getCart(userId, storeId) {
-        const context = await requireAccess(
-            userId,
-            storeId
-        );
+        const context = await requireAccess(userId, storeId, 'read');
+        if (context.empty) return { storeId: context.storeId, items: [], totalItems: 0 };
 
         return buildCart(
             context.storeId,
@@ -97,25 +101,28 @@ function createCartService(
         );
     }
 
-    async function addItem(userId, storeId, body) {
-        const context = await requireAccess(
-            userId,
-            storeId
-        );
-
+    async function addItem(userId, storeId, body, generation, requestKey) {
+        const context = await requireAccess(userId, storeId, 'add');
         const data = validateAddItem(body);
+        if (requestKey !== undefined && !/^[a-zA-Z0-9_-]{16,100}$/.test(requestKey)) {
+            throw new CartError('Invalid cart request key');
+        }
+        if (context.provision) {
+            await accessRepository.provision(context.userId, context.storeId, data.productId, generation, data.quantity);
+        } else {
+            await requireProduct(context.storeId, data.productId);
+        }
 
-        await requireProduct(
-            context.storeId,
-            data.productId
-        );
-
-        const result = await cartRepository.addItem(
-            context.storeId,
-            context.userId,
-            data.productId,
-            data.quantity
-        );
+        // Provisioning has committed. Retrying with the same key covers an ambiguous Redis response.
+        let result;
+        try {
+            result = await cartRepository.addItem(
+                context.storeId, context.userId, data.productId, data.quantity, requestKey
+            );
+        } catch {
+            throw new CartError('Cart unavailable. Retry the same request.', 503);
+        }
+        if (Number(result) === -2) throw new CartError('Cart request key already used', 409);
 
         if (Number(result) === -1) {
             throw new CartError(
@@ -124,13 +131,14 @@ function createCartService(
             );
         }
 
-        return {
-            message: 'Product added to cart',
-            cart: await buildCart(
-                context.storeId,
-                context.userId
-            )
-        };
+        try {
+            return {
+                message: 'Product added to cart',
+                cart: await buildCart(context.storeId, context.userId)
+            };
+        } catch {
+            throw new CartError('Cart unavailable. Retry the same request.', 503);
+        }
     }
 
     async function updateItem(

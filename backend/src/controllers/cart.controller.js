@@ -44,7 +44,9 @@ function createCartController(cartService) {
             const result = await cartService.addItem(
                 req.user.id,
                 req.params.storeId,
-                req.body
+                req.body,
+                req.user.generation,
+                req.get('Idempotency-Key')
             );
 
             return res.status(200).json(result);
