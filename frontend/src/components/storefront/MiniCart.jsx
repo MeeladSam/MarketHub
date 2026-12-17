@@ -3,7 +3,8 @@ import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useCart, getMaxQuantity } from '../../context/CartContext.jsx';
 import QuantitySelector from '../common/QuantitySelector.jsx';
-import { formatPrice, getProductPath } from '../../utils/data.js';
+import Thumb from '../common/Thumb.jsx';
+import { formatMoney } from '../../utils/format.js';
 
 /** Cart dropdown for ONE store. It only lists items from `store.id`. */
 export default function MiniCart({ store }) {
@@ -13,7 +14,11 @@ export default function MiniCart({ store }) {
 
   const lines = getStoreLines(store.id);
   const count = getStoreCount(store.id);
-  const subtotal = lines.reduce((sum, { product, quantity }) => sum + product.price * quantity, 0);
+  // Integer cents avoid floating-point drift when summing prices.
+  const subtotalCents = lines.reduce(
+    (sum, { product, quantity }) => sum + Math.round(product.price * 100) * quantity,
+    0
+  );
 
   useEffect(() => {
     if (!open) return undefined;
@@ -61,12 +66,15 @@ export default function MiniCart({ store }) {
               <ul className="sf-minicart__list">
                 {lines.map(({ product, quantity }) => (
                   <li key={product.id} className="sf-minicart__line">
-                    <img src={product.image} alt="" />
+                    <Thumb src={product.image} label={product.name} />
                     <div>
-                      <Link to={getProductPath(product)} onClick={() => setOpen(false)}>
+                      <Link
+                        to={`/store/${product.storeSlug ?? store.slug}/product/${product.id}`}
+                        onClick={() => setOpen(false)}
+                      >
                         {product.name}
                       </Link>
-                      <span>{formatPrice(product.price)}</span>
+                      <span>{formatMoney(product.price, product.currency)}</span>
                       <QuantitySelector
                         size="sm"
                         value={quantity}
@@ -88,7 +96,7 @@ export default function MiniCart({ store }) {
               </ul>
               <div className="sf-minicart__total">
                 <span>Subtotal</span>
-                <strong>{formatPrice(subtotal)}</strong>
+                <strong>{formatMoney(subtotalCents / 100, lines[0].product.currency)}</strong>
               </div>
               <button type="button" className="btn btn--primary" disabled>
                 Checkout (coming soon)

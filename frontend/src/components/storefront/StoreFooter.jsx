@@ -7,7 +7,7 @@ export default function StoreFooter({ store }) {
       <div className="container sf-footer__inner">
         <div>
           <strong>{store.name}</strong>
-          <p>{store.tagline}</p>
+          {store.tagline && <p>{store.tagline}</p>}
         </div>
         <div>
           <h4>Customer care</h4>
@@ -20,10 +20,12 @@ export default function StoreFooter({ store }) {
             </li>
           </ul>
         </div>
-        <div>
-          <h4>Visit</h4>
-          <p>{store.location}</p>
-        </div>
+        {store.location && (
+          <div>
+            <h4>Visit</h4>
+            <p>{store.location}</p>
+          </div>
+        )}
       </div>
       <div className="sf-footer__bottom">
         <div className="container">

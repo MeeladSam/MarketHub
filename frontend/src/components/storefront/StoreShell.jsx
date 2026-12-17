@@ -2,12 +2,11 @@
 import StoreHeader from './StoreHeader.jsx';
 import StoreFooter from './StoreFooter.jsx';
 
-/** Shared themed layout for every page that belongs to a single store. */
+/** Shared themed layout for every page of a single store. Missing brand colors keep the CSS defaults. */
 export default function StoreShell({ store, children }) {
-  const theme = {
-    '--sf-accent': store.accent,
-    '--sf-accent-soft': store.accentSoft,
-  };
+  const theme = {};
+  if (store.accent) theme['--sf-accent'] = store.accent;
+  if (store.accentSoft) theme['--sf-accent-soft'] = store.accentSoft;
 
   return (
     <div className="storefront" style={theme}>

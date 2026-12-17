@@ -1,0 +1,98 @@
+/* Loaded last. Loading/error states, pagination, and placeholders for missing images. */
+
+.state {
+  display: grid;
+  justify-items: center;
+  gap: 12px;
+  padding: 64px 20px;
+  text-align: center;
+  color: var(--muted);
+}
+.state--standalone {
+  min-height: 100vh;
+  align-content: center;
+}
+.state--error {
+  color: var(--text);
+}
+.state--error h2 {
+  font-size: 1.4rem;
+}
+.state--error p {
+  max-width: 440px;
+  color: var(--muted);
+}
+
+.pagination {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  margin-top: 32px;
+  color: var(--muted);
+  font-size: 0.92rem;
+}
+.storefront .pagination .btn--ghost:hover:not(:disabled) {
+  border-color: var(--sf-accent);
+  color: var(--sf-accent);
+}
+
+/* Placeholder used when the API has no image (null) */
+.thumb-fallback {
+  display: grid;
+  place-items: center;
+  background: var(--bg-gray);
+  color: var(--muted);
+  font-weight: 700;
+  user-select: none;
+}
+.product-card__media .thumb-fallback,
+.gallery__main .thumb-fallback {
+  width: 100%;
+  height: 100%;
+  font-size: 3rem;
+}
+.store-card__banner .thumb-fallback {
+  width: 100%;
+  height: 100%;
+  font-size: 2.6rem;
+  background: linear-gradient(135deg, var(--mh-blue-soft), var(--bg-gray));
+  color: var(--mh-blue);
+}
+.store-card__logo.thumb-fallback {
+  background: #fff;
+  color: var(--mh-blue);
+  font-size: 1.4rem;
+}
+.sf-brand .thumb-fallback {
+  width: 40px;
+  height: 40px;
+  border: 2px solid var(--sf-accent);
+  border-radius: 50%;
+  background: var(--sf-accent-soft);
+  color: var(--sf-accent);
+}
+.sf-storecard .thumb-fallback {
+  width: 76px;
+  height: 76px;
+  border: 2px solid var(--sf-accent);
+  border-radius: 50%;
+  background: #fff;
+  color: var(--sf-accent);
+  font-size: 1.6rem;
+}
+.sf-minicart__line .thumb-fallback {
+  width: 56px;
+  height: 56px;
+  border-radius: 6px;
+}
+
+/* Store hero without a banner image */
+.sf-hero--plain {
+  background-image: linear-gradient(135deg, var(--sf-accent), #0f172a);
+}
+
+.pinfo__nodesc {
+  color: var(--muted);
+  font-style: italic;
+}

@@ -2,18 +2,20 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import Rating from './Rating.jsx';
-import { formatPrice, getProductPath } from '../../utils/data.js';
+import Thumb from './Thumb.jsx';
+import { formatMoney } from '../../utils/format.js';
 import { useCart } from '../../context/CartContext.jsx';
 
 /**
- * Reusable in both contexts:
- *  - Marketplace: pass `store` to show a link to the owning store.
- *  - Storefront: omit `store`; styling is themed by the surrounding .storefront wrapper.
- * The product link and cart always use product.storeId, so they stay store-scoped.
+ * Reusable product card. The link and the cart always use the product's own store
+ * (product.storeId / product.storeSlug), so they stay store-scoped.
+ * `store` is optional and only used for a "sold by" link in marketplace views.
  */
 export default function ProductCard({ product, store }) {
-  const { id, storeId, name, price, compareAt, image, rating, reviews, badge, inStock } = product;
-  const to = getProductPath(product);
+  const { id, storeId, name, price, currency, compareAt, image, rating, reviews, badge, inStock } = product;
+  const storeSlug = product.storeSlug ?? store?.slug ?? null;
+  const to = storeSlug ? `/store/${storeSlug}/product/${id}` : '/stores';
+
   const { addItem } = useCart();
   const [added, setAdded] = useState(false);
   const timer = useRef(null);
@@ -21,7 +23,7 @@ export default function ProductCard({ product, store }) {
   useEffect(() => () => clearTimeout(timer.current), []);
 
   const handleAdd = () => {
-    const result = addItem(storeId, id, 1);
+    const result = addItem(storeId, product, 1);
     if (!result.ok) return;
     setAdded(true);
     clearTimeout(timer.current);
@@ -31,7 +33,7 @@ export default function ProductCard({ product, store }) {
   return (
     <article className={`product-card ${!inStock ? 'is-soldout' : ''}`}>
       <Link to={to} className="product-card__media" tabIndex={-1} aria-hidden="true">
-        <img src={image} alt="" loading="lazy" />
+        <Thumb src={image} label={name} />
         {badge && inStock && (
           <span className={`product-card__badge badge--${badge.toLowerCase()}`}>{badge}</span>
         )}
@@ -50,13 +52,13 @@ export default function ProductCard({ product, store }) {
         <Rating value={rating} count={reviews} />
         <div className="product-card__footer">
           <div className="price">
-            <strong>{formatPrice(price)}</strong>
-            {compareAt && <s>{formatPrice(compareAt)}</s>}
+            <strong>{formatMoney(price, currency)}</strong>
+            {compareAt && <s>{formatMoney(compareAt, currency)}</s>}
           </div>
           <button
             type="button"
             className={`product-card__add ${added ? 'is-added' : ''}`}
-            disabled={!inStock}
+            disabled={!inStock || typeof price !== 'number'}
             onClick={handleAdd}
             aria-label={added ? `${name} added to cart` : `Add ${name} to cart`}
           >

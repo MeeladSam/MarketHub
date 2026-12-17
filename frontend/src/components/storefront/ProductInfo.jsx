@@ -4,7 +4,7 @@ import { Link } from 'react-router-dom';
 import Rating from '../common/Rating.jsx';
 import QuantitySelector from '../common/QuantitySelector.jsx';
 import { useCart, getMaxQuantity, MAX_PER_ORDER } from '../../context/CartContext.jsx';
-import { formatPrice } from '../../utils/data.js';
+import { formatMoney } from '../../utils/format.js';
 
 function stockStatus(product) {
   if (!product.inStock) return { level: 'out', label: 'Sold out' };
@@ -21,11 +21,12 @@ export default function ProductInfo({ store, product }) {
   const inCart = getQuantity(store.id, product.id);
   const remaining = Math.max(0, getMaxQuantity(product) - inCart);
   const qty = Math.min(quantity, Math.max(remaining, 1));
-  const savings = product.compareAt ? Math.round((1 - product.price / product.compareAt) * 100) : 0;
-  const categoryLink = { pathname: `/store/${store.slug}`, search: `?category=${encodeURIComponent(product.category)}` };
+  const hasPrice = typeof product.price === 'number';
+  const savings =
+    product.compareAt && hasPrice ? Math.round((1 - product.price / product.compareAt) * 100) : 0;
 
   const handleAdd = () => {
-    const result = addItem(store.id, product.id, qty);
+    const result = addItem(store.id, product, qty);
     if (result.ok) {
       setFeedback({
         type: 'success',
@@ -49,19 +50,17 @@ export default function ProductInfo({ store, product }) {
     ? 'Sold out'
     : remaining === 0
       ? 'Maximum quantity in cart'
-      : `Add to cart · ${formatPrice(product.price * qty)}`;
+      : `Add to cart · ${formatMoney(product.price * qty, product.currency)}`;
 
   return (
     <div className="pinfo">
-      <Link to={categoryLink} state={{ scrollTo: 'shop' }} className="pinfo__category">
-        {product.category}
-      </Link>
+      {product.category && <span className="pinfo__category">{product.category}</span>}
       <h1>{product.name}</h1>
       <Rating value={product.rating} count={product.reviews} />
 
       <div className="pinfo__price">
-        <strong>{formatPrice(product.price)}</strong>
-        {product.compareAt && <s>{formatPrice(product.compareAt)}</s>}
+        <strong>{formatMoney(product.price, product.currency)}</strong>
+        {product.compareAt && <s>{formatMoney(product.compareAt, product.currency)}</s>}
         {savings > 0 && <span className="pinfo__save">Save {savings}%</span>}
       </div>
 
@@ -69,20 +68,19 @@ export default function ProductInfo({ store, product }) {
         {status.label}
       </p>
 
-      <p className="pinfo__desc">{product.description}</p>
+      {product.description ? (
+        <p className="pinfo__desc">{product.description}</p>
+      ) : (
+        <p className="pinfo__desc pinfo__nodesc">No description available yet.</p>
+      )}
 
       <div className="pinfo__buy">
-        <QuantitySelector
-          value={qty}
-          max={Math.max(remaining, 1)}
-          onChange={setQuantity}
-          label="Quantity"
-        />
+        <QuantitySelector value={qty} max={Math.max(remaining, 1)} onChange={setQuantity} label="Quantity" />
         <button
           type="button"
           className="btn btn--primary btn--lg"
           onClick={handleAdd}
-          disabled={!product.inStock || remaining === 0}
+          disabled={!product.inStock || remaining === 0 || !hasPrice}
         >
           {buttonLabel}
         </button>
@@ -102,14 +100,18 @@ export default function ProductInfo({ store, product }) {
       )}
 
       <dl className="pinfo__meta">
-        <div>
-          <dt>SKU</dt>
-          <dd>MH-{product.id.toUpperCase()}</dd>
-        </div>
-        <div>
-          <dt>Category</dt>
-          <dd>{product.category}</dd>
-        </div>
+        {product.sku && (
+          <div>
+            <dt>SKU</dt>
+            <dd>{product.sku}</dd>
+          </div>
+        )}
+        {product.category && (
+          <div>
+            <dt>Category</dt>
+            <dd>{product.category}</dd>
+          </div>
+        )}
         <div>
           <dt>Sold by</dt>
           <dd>
@@ -118,14 +120,16 @@ export default function ProductInfo({ store, product }) {
         </div>
       </dl>
 
-      <ul className="pinfo__perks">
-        {store.highlights.map((h) => (
-          <li key={h}>
-            <span aria-hidden="true">✓</span>
-            {h}
-          </li>
-        ))}
-      </ul>
+      {store.highlights.length > 0 && (
+        <ul className="pinfo__perks">
+          {store.highlights.map((h) => (
+            <li key={h}>
+              <span aria-hidden="true">✓</span>
+              {h}
+            </li>
+          ))}
+        </ul>
+      )}
     </div>
   );
 }

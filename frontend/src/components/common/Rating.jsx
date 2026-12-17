@@ -1,5 +1,8 @@
 // src/components/common/Rating.jsx
+/** Renders nothing when the API has no rating (null). */
 export default function Rating({ value, count }) {
+  if (typeof value !== 'number' || !Number.isFinite(value)) return null;
+
   const pct = Math.max(0, Math.min(100, (value / 5) * 100));
   return (
     <span className="rating" aria-label={`Rated ${value} out of 5`}>
@@ -10,7 +13,7 @@ export default function Rating({ value, count }) {
         </span>
       </span>
       <span className="rating__value">{value.toFixed(1)}</span>
-      {count != null && <span className="rating__count">({count.toLocaleString()})</span>}
+      {typeof count === 'number' && <span className="rating__count">({count.toLocaleString()})</span>}
     </span>
   );
 }
