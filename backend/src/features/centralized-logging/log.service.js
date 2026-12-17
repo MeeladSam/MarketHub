@@ -6,7 +6,7 @@ const BATCH_SIZE = 100;
 
 const queue = [];
 
-let flushing = false;
+let activeFlush = null;
 let templateReady = false;
 let timer = null;
 let dropped = 0;
@@ -26,13 +26,14 @@ function writeLog(log) {
 }
 
 async function flushLogs() {
-  if (flushing || queue.length === 0) return;
+  if (activeFlush || queue.length === 0) return;
 
-  flushing = true;
+  activeFlush = new AbortController();
+  const { signal } = activeFlush;
 
   try {
     if (!templateReady) {
-      await ensureLogTemplate();
+      await ensureLogTemplate(signal);
       templateReady = true;
     }
 
@@ -54,9 +55,7 @@ async function flushLogs() {
       ];
     });
 
-    const result = await client.bulk({
-      operations
-    });
+    const result = await client.bulk({ operations }, { signal });
 
     const failed = batch.filter((log, index) =>
       result.items[index]?.index?.error
@@ -76,7 +75,7 @@ async function flushLogs() {
     templateReady = false;
     console.error('[LOGGING] Delivery failed:', error.message);
   } finally {
-    flushing = false;
+    activeFlush = null;
   }
 }
 
@@ -97,18 +96,20 @@ async function stopLogging(timeoutMs = 15000) {
 
   const deadline = Date.now() + timeoutMs;
 
-  while ((queue.length > 0 || flushing) &&
+  while ((queue.length > 0 || activeFlush) &&
          Date.now() < deadline) {
 
-    if (!flushing) {
+    if (!activeFlush) {
       void flushLogs();
     }
 
     await new Promise(r => setTimeout(r, 200));
   }
 
+  // Do not let a stalled template or bulk request extend the drain deadline during client.close().
+  activeFlush?.abort();
   console.log('[LOGGING] Remaining logs:', queue.length);
-  return queue.length === 0 && !flushing;
+  return queue.length === 0 && !activeFlush;
 }
 
 module.exports = {

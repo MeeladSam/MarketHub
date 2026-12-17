@@ -2,7 +2,7 @@ const client = require('../../config/elasticsearch');
 
 const INDEX_PREFIX = 'markethub-logs';
 
-async function ensureLogTemplate() {
+async function ensureLogTemplate(signal) {
   await client.indices.putIndexTemplate({
     name: 'markethub-logs-template',
     index_patterns: [`${INDEX_PREFIX}-*`],
@@ -27,7 +27,7 @@ async function ensureLogTemplate() {
         }
       }
     }
-  });
+  }, { signal });
 
   console.log('[LOGGING] Index template ready');
 }
