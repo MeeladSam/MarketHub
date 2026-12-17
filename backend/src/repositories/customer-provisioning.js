@@ -1,4 +1,5 @@
 const { runTransaction } = require('../config/run-transaction');
+const { customerFields } = require('../utils/customer-fields');
 const { CartError } = require('../services/cart.service');
 
 function enrollmentPolicy(value = '') {
@@ -69,12 +70,8 @@ function createProvisioning(pool, scopes) {
             if (recovery) throw conflict();
             if (quantity > item.stock_qty) throw new CartError('Insufficient stock for the requested quantity', 409);
 
-            const parts = buyer.name.trim().split(/\s+/u);
-            const first = parts.shift();
-            const last = parts.join(' ');
-            if (!first || [...first].length > 80 || [...last].length > 80) {
-                throw new CartError('Update your profile name before shopping in this store.', 409);
-            }
+            const { first, last, error } = customerFields(buyer.name, buyer.email);
+            if (error) throw new CartError(error, 409);
             await db.execute(`INSERT INTO customers
                 (tenant_id,store_id,email,first_name,last_name,country_code,created_at)
                 VALUES (?,?,?,?,?,?,UTC_TIMESTAMP())`, [tenant, store, buyer.email, first, last, country]);

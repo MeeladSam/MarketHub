@@ -11,6 +11,14 @@ test('Customer provisioning on a fresh 013 lab', async t => {
     const db = await openLab();
     t.after(() => db.end());
     const row = async (sql, args = []) => (await db.execute(sql, args))[0][0];
+    const [columns] = await db.query(`SELECT COLUMN_NAME AS field, COLUMN_TYPE AS definition,
+        CHARACTER_SET_NAME AS charset FROM information_schema.columns
+        WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='customers'
+          AND COLUMN_NAME IN ('first_name','last_name','email') ORDER BY COLUMN_NAME`);
+    assert.deepEqual(columns, ['email', 'first_name', 'last_name'].map(field => ({
+        field, definition: field === 'email' ? 'varchar(190)' : 'varchar(60)', charset: 'utf8mb4'
+    })));
+    console.log(JSON.stringify({ ...await row('SELECT VERSION() AS engine'), columns }));
     const baseline = await row(`SELECT (SELECT COUNT(*) FROM customers) AS customers,
         (SELECT COUNT(*) FROM mh_customer_links) AS links,
         (SELECT COUNT(*) FROM mh_store_access) AS stores,
@@ -38,15 +46,15 @@ test('Customer provisioning on a fresh 013 lab', async t => {
     const password = 'Demo!' + randomUUID() + 'Aa2';
     async function request(path, token, expected, body, key) {
         const response = await fetch(endpoint + path, {
-            method: body ? 'POST' : 'GET',
+            method: path === 'profile/me' && body ? 'PATCH' : body ? 'POST' : 'GET',
             headers: { 'Content-Type': 'application/json', ...(token && { Authorization: 'Bearer ' + token }),
                 ...(key && { 'Idempotency-Key': key }) }, body: JSON.stringify(body)
         });
         assert.equal(response.status, expected, path + ' HTTP ' + response.status);
         return response.json();
     }
-    async function buyer(email = randomUUID() + '@example.invalid') {
-        await request('auth/register', null, 201, { email, password, fullName: 'Demo Shopper' });
+    async function buyer(email = randomUUID() + '@example.invalid', fullName = 'Demo Shopper') {
+        await request('auth/register', null, 201, { email, password, fullName });
         const { token, user } = await request('auth/login', null, 200, { email, password });
         return { token, id: user.id, email };
     }
@@ -64,6 +72,57 @@ test('Customer provisioning on a fresh 013 lab', async t => {
     const one = { customers: 1, links: 1, valid: 1 };
     const first = await buyer();
     await db.query('INSERT INTO mh_store_access(store_id,is_active) VALUES (1,1),(2,0)');
+    const address = n => 'a'.repeat(n - 130) + '@' + 'b'.repeat(62) + '.' + 'c'.repeat(62) + '.org';
+    const arabic = '\u0645';
+    const supplementary = '\u{10400}';
+    for (const field of ['first', 'last', 'email']) {
+        const limit = field === 'email' ? 190 : 60;
+        for (const n of [limit - 1, limit, limit + 1]) {
+            await t.test(field + ' length ' + n + (n > limit ? ' rejects 400/409' : ' accepts 201/200'), async () => {
+                const firstName = field === 'first' ? supplementary.repeat(n) : 'Sam';
+                const lastName = field === 'last' ? 'Al ' + arabic.repeat(n - 3) : '';
+                const fullName = (firstName + ' ' + lastName).trim();
+                const email = field === 'email' ? address(n) : randomUUID() + '@example.invalid';
+                if (field === 'email') assert.equal(email.length, n);
+                if (n <= limit) {
+                    const who = await buyer(email, fullName);
+                    await request('profile/me', who.token, 200, { fullName });
+                    await add(who);
+                    assert.deepEqual(await state(who), one);
+                    assert.deepEqual(await row('SELECT first_name,last_name,email FROM customers WHERE email=?', [email]),
+                        { first_name: firstName, last_name: lastName, email });
+                    return;
+                }
+                const rejected = await request('auth/register', null, 400, { email, password, fullName });
+                assert.match(rejected.message, new RegExp(String(limit)));
+                const who = await buyer();
+                if (field !== 'email') await request('profile/me', who.token, 400, { fullName });
+                await db.execute('UPDATE mh_accounts SET full_name=?,email=? WHERE id=?', [fullName, email, who.id]);
+                who.email = email;
+                who.token = (await request('auth/login', null, 200, { email, password })).token;
+                const failure = await add(who, 1, 101, 409);
+                assert.match(failure.message, field === 'email' ? /190.*support/ : /profile.*60/);
+                assert.deepEqual(await state(who), empty);
+                assert.equal(await redis.exists(cartKey(who)), 0);
+                if (field !== 'email') {
+                    await request('profile/me', who.token, 200, { fullName: 'Corrected Name' });
+                    await add(who);
+                    assert.deepEqual(await state(who), one);
+                }
+            });
+        }
+    }
+
+    await t.test('Existing store link survives a legacy oversized name and email', async () => {
+        const who = await buyer();
+        await add(who);
+        await db.execute('UPDATE mh_accounts SET full_name=?,email=? WHERE id=?',
+            [arabic.repeat(61), address(192), who.id]);
+        who.token = (await request('auth/login', null, 200, { email: address(192), password })).token;
+        assert.equal((await add(who)).cart.totalItems, 2);
+        assert.deepEqual(await state(who), one);
+    });
+
     await t.test('No provision on registration, read, invalid requests or disallowed store', async () => {
         assert.deepEqual(await state(first), empty);
         assert.equal((await request('cart/1', first.token, 200)).totalItems, 0);

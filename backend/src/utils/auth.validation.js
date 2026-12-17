@@ -1,3 +1,4 @@
+const { customerFields } = require('./customer-fields');
 const { validatePassword } = require('./password');
 
 class ValidationError extends Error {
@@ -24,7 +25,7 @@ function validateEmail(email) {
   const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
   if (
-    normalizedEmail.length > 254 ||
+    [...normalizedEmail].length > 254 ||
     !emailPattern.test(normalizedEmail)
   ) {
     throw new ValidationError('Invalid email address');
@@ -40,8 +41,8 @@ function validateRegister(body) {
 
   if (
     typeof fullName !== 'string' ||
-    fullName.trim().length < 2 ||
-    fullName.trim().length > 100
+    [...fullName.trim()].length < 2 ||
+    [...fullName.trim()].length > 100
   ) {
     throw new ValidationError(
       'Full name must be between 2 and 100 characters'
@@ -49,6 +50,8 @@ function validateRegister(body) {
   }
 
   const normalizedEmail = validateEmail(email);
+  const { error: fieldError } = customerFields(fullName, normalizedEmail);
+  if (fieldError) throw new ValidationError(fieldError);
 
   try {
     validatePassword(password);

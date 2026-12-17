@@ -1,3 +1,4 @@
+const { customerFields } = require('./customer-fields');
 const { ValidationError } = require('./auth.validation');
 
 function validateProfileUpdate(body) {
@@ -25,11 +26,14 @@ function validateProfileUpdate(body) {
 
     const normalizedName = fullName.trim();
 
-    if (normalizedName.length < 2 || normalizedName.length > 100) {
+    if ([...normalizedName].length < 2 || [...normalizedName].length > 100) {
         throw new ValidationError(
             'Full name must be between 2 and 100 characters'
         );
     }
+
+    const { error } = customerFields(normalizedName);
+    if (error) throw new ValidationError(error);
 
     return {
         fullName: normalizedName
