@@ -1,5 +1,7 @@
 # Centralized Logging
 
+See [integrated setup](../../../../README.md) for the required API configuration. Run scripts from backend against dedicated local services.
+
 ## Overview
 
 Centralized API request logging for MarketHub using
@@ -30,7 +32,7 @@ Default Elasticsearch URL:
 
 http://127.0.0.1:9200
 
-Optional environment variable:
+Enable MARKETHUB_ELASTIC_LOGGING=true before API startup. Optional endpoint override follows.
 
 ELASTICSEARCH_URL=http://127.0.0.1:9200
 
@@ -38,7 +40,7 @@ ELASTICSEARCH_URL=http://127.0.0.1:9200
 
 From the backend directory:
 
-npm install
+npm ci
 npm start
 
 ## Kibana Dashboard
@@ -55,7 +57,9 @@ Dashboard name:
 
 MarketHub - System Logs Dashboard
 
-## Test Results
+## Historical feature-branch results
+
+These figures predate the integrated lab. They do not establish coverage on the current build.
 
 | Test | Result |
 |---|---|

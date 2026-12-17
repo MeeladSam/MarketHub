@@ -1,5 +1,7 @@
 # Elasticsearch Product Synchronization
 
+See [integrated setup](../../../../README.md) for the required API configuration. Run scripts from backend against dedicated local services.
+
 ## Overview
 
 Synchronizes MarketHub product data from MySQL
@@ -25,11 +27,11 @@ Both variables have local development defaults.
 
 ## Setup
 
-1. Install backend dependencies using npm install.
+1. Install backend dependencies using npm ci.
 2. Start Elasticsearch and Kibana.
 3. Apply migrations/002_product_sync_outbox.sql once.
-4. Run npm run sync:products for initial indexing.
-5. Run npm run sync:worker.
+4. Run node scripts/sync-products.js for initial indexing.
+5. Run node scripts/start-product-sync.js.
 
 Avoid product writes during initial setup.
 Run only one synchronization worker per shared database.
@@ -54,7 +56,9 @@ MySQL Products
     -> Synchronization Worker
     -> Elasticsearch
 
-## Test Results
+## Historical feature-branch results
+
+These figures predate the integrated lab. They do not establish coverage on the current build.
 
 - MySQL products: 12018
 - Elasticsearch documents: 12018
