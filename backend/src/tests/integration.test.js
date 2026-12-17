@@ -4,7 +4,7 @@ require('dotenv').config();
 
 const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
-const db = require('../src/repositories/db');
+const db = require('../repositories/db');
 
 const BASE = (process.env.API_BASE_URL || `http://localhost:${process.env.PORT || 5000}`).replace(/\/+$/, '');
 

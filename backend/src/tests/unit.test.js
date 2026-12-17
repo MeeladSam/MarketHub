@@ -3,7 +3,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 
-const AppError = require('../src/utils/AppError');
+const AppError = require('../utils/AppError');
 const {
   parseStoreId,
   parseProductId,
@@ -13,10 +13,10 @@ const {
   parseIncludes,
   escapeLike,
   buildPagination,
-} = require('../src/utils/validators');
-const { toStore, toProduct, toProductDetail } = require('../src/utils/serializers');
-const { getTenantScope, isInScope } = require('../src/utils/tenantScope');
-const { errorHandler } = require('../src/middleware/errorHandler');
+} = require('../utils/validators');
+const { toStore, toProduct, toProductDetail } = require('../utils/serializers');
+const { getTenantScope, isInScope } = require('../utils/tenantScope');
+const { errorHandler } = require('../middleware/errorHandler');
 
 const is400 = (e) => e instanceof AppError && e.statusCode === 400;
 
@@ -161,3 +161,4 @@ test('errorHandler hides internal details in production and shows AppError messa
     else process.env.NODE_ENV = original;
   }
 });
+
