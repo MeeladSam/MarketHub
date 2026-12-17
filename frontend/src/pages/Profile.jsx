@@ -1,4 +1,5 @@
 ﻿import { useState, useEffect, useContext } from 'react'
+import { customerFieldError } from './customerFields'
 import { AuthContext } from '../context/auth-context'
 import { profileApi } from '../services/api'
 
@@ -18,8 +19,9 @@ function ProfileForm({ user, onUpdate }) {
 
     const name = fullName.trim()
 
-    if (name.length < 2 || name.length > 100) {
-      setError('Full name must be between 2 and 100 characters.')
+    const fieldError = customerFieldError(name)
+    if (fieldError) {
+      setError(fieldError)
       return
     }
 
@@ -46,8 +48,6 @@ function ProfileForm({ user, onUpdate }) {
             id="profileName"
             value={fullName}
             onChange={event => setFullName(event.target.value)}
-            minLength={2}
-            maxLength={100}
             disabled={loading}
             required
           />

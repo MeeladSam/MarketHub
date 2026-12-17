@@ -1,4 +1,5 @@
 ﻿import { useState, useContext } from 'react'
+import { customerFieldError } from './customerFields'
 import { AuthContext } from '../context/auth-context'
 
 function Register({ onSuccess }) {
@@ -34,8 +35,9 @@ function Register({ onSuccess }) {
 
     const fullName = formData.fullName.trim()
 
-    if (fullName.length < 2 || fullName.length > 100) {
-      setError('Full name must be between 2 and 100 characters.')
+    const fieldError = customerFieldError(fullName, formData.email)
+    if (fieldError) {
+      setError(fieldError)
       return
     }
 
@@ -96,8 +98,6 @@ function Register({ onSuccess }) {
             autoComplete="name"
             value={formData.fullName}
             onChange={handleChange}
-            minLength={2}
-            maxLength={100}
             required
             disabled={loading}
           />
