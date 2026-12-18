@@ -14,6 +14,12 @@ const pageMeta = (data) => ({
   totalPages: data.totalPages,
 });
 
+
+export async function fetchMarketplaceStats(signal) {
+  return apiGet('/api/stores/stats', { signal });
+}
+
+
 export async function fetchStores({ q = '', page = 1, limit = 12 } = {}, signal) {
   const data = await apiGet('/api/stores', { params: { q, page, limit }, signal });
   return { ...pageMeta(data), items: data.items.map(adaptStore) };

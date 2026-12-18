@@ -11,7 +11,6 @@ import ConfirmDialog from '../common/ConfirmDialog.jsx';
 import EmptyState from '../common/EmptyState.jsx';
 import Notice from '../common/Notice.jsx';
 import useStoreAccess from '../../hooks/useStoreAccess.js';
-import { categories } from '../../data/categories.js';
 import { getErrorMessage } from '../../services/access/accessTypes.js';
 import {
   COVERAGE,
@@ -28,11 +27,6 @@ const TABS = [
   { id: 'stores', label: 'Stores' },
   { id: 'merchants', label: 'Merchants' },
   { id: 'status', label: 'Store status' },
-];
-
-const CATEGORY_OPTIONS = [
-  { value: 'all', label: 'All categories' },
-  ...categories.map((c) => ({ value: c.id, label: c.name })),
 ];
 
 const STORE_COVERAGE_OPTIONS = [
@@ -174,13 +168,6 @@ export default function StoreAccessManager() {
                 searchPlaceholder="Search stores or assigned merchants…"
                 onSearchChange={(q) => updateStoreFilters({ q })}
                 selects={[
-                  {
-                    id: 'category',
-                    label: 'Category',
-                    value: storeFilters.category,
-                    options: CATEGORY_OPTIONS,
-                    onChange: (category) => updateStoreFilters({ category }),
-                  },
                   {
                     id: 'coverage',
                     label: 'Coverage',

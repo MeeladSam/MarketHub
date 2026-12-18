@@ -84,5 +84,3 @@ export function searchProducts(q = '', category = 'all') {
     return inCategory && matches(p.name, q);
   });
 }
-
-export const getCategoryName = (id, categories) => categories.find((c) => c.id === id)?.name ?? id;

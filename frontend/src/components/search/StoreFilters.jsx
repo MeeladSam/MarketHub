@@ -1,42 +1,33 @@
-// src/components/search/StoreFilters.jsx
-import { categories } from '../../data/categories.js';
+﻿// src/components/search/StoreFilters.jsx
 
 const sortOptions = [
   { value: 'featured', label: 'Featured' },
   { value: 'rating', label: 'Highest rated' },
   { value: 'newest', label: 'Newest' },
-  { value: 'name', label: 'Name (A–Z)' },
+  { value: 'name', label: 'Name (A-Z)' },
 ];
 
-export default function StoreFilters({ category, sort, onCategoryChange, onSortChange, resultCount }) {
-  const chips = [{ id: 'all', name: 'All stores' }, ...categories];
-
+export default function StoreFilters({
+  sort,
+  onSortChange,
+  resultCount,
+}) {
   return (
     <div className="filters">
-      <div className="filters__chips" role="tablist" aria-label="Store categories">
-        {chips.map((c) => (
-          <button
-            key={c.id}
-            role="tab"
-            aria-selected={category === c.id}
-            className={`chip ${category === c.id ? 'is-active' : ''}`}
-            onClick={() => onCategoryChange(c.id)}
-          >
-            {c.name}
-          </button>
-        ))}
-      </div>
-
       <div className="filters__bar">
         <span className="filters__count">
           {resultCount} {resultCount === 1 ? 'store' : 'stores'}
         </span>
+
         <label className="select">
           <span>Sort by</span>
-          <select value={sort} onChange={(e) => onSortChange(e.target.value)}>
-            {sortOptions.map((o) => (
-              <option key={o.value} value={o.value}>
-                {o.label}
+          <select
+            value={sort}
+            onChange={(e) => onSortChange(e.target.value)}
+          >
+            {sortOptions.map((option) => (
+              <option key={option.value} value={option.value}>
+                {option.label}
               </option>
             ))}
           </select>

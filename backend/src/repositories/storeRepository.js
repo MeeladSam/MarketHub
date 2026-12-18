@@ -1,3 +1,4 @@
+
 'use strict';
 
 const { query } = require('./db');
@@ -5,8 +6,6 @@ const { escapeLike } = require('../utils/validators');
 
 /**
  * Store list. `tenantId` (optional) comes from the Auth/Tenant middleware scope.
- * NOTE: name LIKE '%term%' cannot use an index (leading wildcard). That is acceptable only
- * because `stores` is small compared with `products`. Real search belongs to the Search feature.
  */
 async function findAll({ q, tenantId, limit, offset }) {
   const where = [];
@@ -16,11 +15,13 @@ async function findAll({ q, tenantId, limit, offset }) {
     where.push('s.tenant_id = ?');
     params.push(tenantId);
   }
+
   if (q) {
     const like = `%${escapeLike(q)}%`;
     where.push("(s.name LIKE ? ESCAPE '!' OR s.slug LIKE ? ESCAPE '!')");
     params.push(like, like);
   }
+
   const whereSql = where.length ? `WHERE ${where.join(' AND ')}` : '';
 
   const rows = await query(
@@ -42,6 +43,50 @@ async function findAll({ q, tenantId, limit, offset }) {
   return { rows, total: Number(total) };
 }
 
+/** Marketplace-wide counts, respecting the optional server-side tenant scope. */
+async function getMarketplaceStats(tenantId = null) {
+  const storeWhere = tenantId !== null && tenantId !== undefined
+    ? 'WHERE s.tenant_id = ?'
+    : '';
+
+  const productWhere = tenantId !== null && tenantId !== undefined
+    ? 'WHERE p.is_active = 1 AND s.tenant_id = ?'
+    : 'WHERE p.is_active = 1';
+
+  const storeParams = tenantId !== null && tenantId !== undefined
+    ? [tenantId]
+    : [];
+
+  const productParams = tenantId !== null && tenantId !== undefined
+    ? [tenantId]
+    : [];
+
+  const [storeRows, productRows] = await Promise.all([
+    query(
+      `SELECT COUNT(*) AS storeCount
+         FROM stores s
+         ${storeWhere}`,
+      storeParams,
+      'stores.marketplaceCount'
+    ),
+    query(
+      `SELECT COUNT(*) AS productCount
+         FROM products p
+         INNER JOIN stores s
+           ON s.id = p.store_id
+          AND s.tenant_id = p.tenant_id
+         ${productWhere}`,
+      productParams,
+      'stores.marketplaceProductCount'
+    ),
+  ]);
+
+  return {
+    storeCount: Number(storeRows[0].storeCount),
+    productCount: Number(productRows[0].productCount),
+  };
+}
+
 /** Includes tenantId for server-side isolation. It is never serialized. */
 async function findBySlug(slug) {
   const rows = await query(
@@ -53,6 +98,7 @@ async function findBySlug(slug) {
     [slug],
     'stores.bySlug'
   );
+
   return rows[0] ?? null;
 }
 
@@ -66,15 +112,11 @@ async function findById(storeId) {
     [storeId],
     'stores.byId'
   );
+
   return rows[0] ?? null;
 }
 
-/**
- * Active product counts for ONLY the given stores (one grouped query per page of stores,
- * not one count per row). Returns Map<storeId string, count>.
- * This is the most likely slow query on a very large catalog: measure it, and if needed
- * ask the Orders/Inventory owner for a maintained counter instead of counting live.
- */
+/** Active product counts for only the given stores. */
 async function countActiveProducts(storeIds) {
   if (!storeIds.length) return new Map();
 
@@ -88,10 +130,11 @@ async function countActiveProducts(storeIds) {
     [storeIds],
     'stores.productCounts'
   );
+
   return new Map(rows.map((row) => [String(row.storeId), Number(row.productCount)]));
 }
 
-/** Opt-in (?include=categories): scans a store's active products, so it is not on the default path. */
+/** Opt-in (?include=categories). */
 async function findCategories(storeId, tenantId) {
   const rows = await query(
     `SELECT DISTINCT p.category
@@ -104,7 +147,15 @@ async function findCategories(storeId, tenantId) {
     [storeId, tenantId],
     'stores.categories'
   );
+
   return rows.map((row) => row.category);
 }
 
-module.exports = { findAll, findBySlug, findById, countActiveProducts, findCategories };
+module.exports = {
+  findAll,
+  findBySlug,
+  findById,
+  countActiveProducts,
+  findCategories,
+  getMarketplaceStats,
+};

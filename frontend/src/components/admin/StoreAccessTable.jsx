@@ -1,8 +1,7 @@
-// src/components/admin/StoreAccessTable.jsx
+﻿// src/components/admin/StoreAccessTable.jsx
 import { useState } from 'react';
 import { stores as seed } from '../../data/stores.js';
-import { categories } from '../../data/categories.js';
-import { getCategoryName, getProductCount } from '../../utils/data.js';
+import { getProductCount } from '../../utils/data.js';
 
 /** UI-only preview: toggles local state, no backend. */
 export default function StoreAccessTable() {
@@ -10,7 +9,11 @@ export default function StoreAccessTable() {
 
   const toggle = (id) =>
     setRows((prev) =>
-      prev.map((r) => (r.id === id ? { ...r, status: r.status === 'active' ? 'suspended' : 'active' } : r))
+      prev.map((r) =>
+        r.id === id
+          ? { ...r, status: r.status === 'active' ? 'suspended' : 'active' }
+          : r
+      )
     );
 
   return (
@@ -19,12 +22,12 @@ export default function StoreAccessTable() {
         <thead>
           <tr>
             <th>Store</th>
-            <th>Category</th>
             <th>Products</th>
             <th>Status</th>
             <th aria-label="Actions" />
           </tr>
         </thead>
+
         <tbody>
           {rows.map((r) => (
             <tr key={r.id}>
@@ -37,13 +40,20 @@ export default function StoreAccessTable() {
                   </div>
                 </div>
               </td>
-              <td>{getCategoryName(r.category, categories)}</td>
+
               <td>{getProductCount(r.id)}</td>
+
               <td>
-                <span className={`status status--${r.status}`}>{r.status}</span>
+                <span className={`status status--${r.status}`}>
+                  {r.status}
+                </span>
               </td>
+
               <td className="table__action">
-                <button className="btn btn--ghost btn--sm" onClick={() => toggle(r.id)}>
+                <button
+                  className="btn btn--ghost btn--sm"
+                  onClick={() => toggle(r.id)}
+                >
                   {r.status === 'active' ? 'Suspend' : 'Activate'}
                 </button>
               </td>

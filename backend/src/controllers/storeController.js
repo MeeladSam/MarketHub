@@ -1,18 +1,43 @@
+
 'use strict';
 
 const storeService = require('../services/storeService');
 const { sendSuccess, sendPaginated } = require('../utils/response');
 const { getTenantScope } = require('../utils/tenantScope');
 
-// Express 5 forwards rejected promises to the error middleware, so no try/catch wrapper is needed.
+async function getMarketplaceStats(req, res) {
+  const stats = await storeService.getMarketplaceStats(
+    getTenantScope(req)
+  );
+
+  return sendSuccess(
+    res,
+    stats,
+    'Marketplace statistics retrieved successfully'
+  );
+}
 
 async function listStores(req, res) {
-  const { items, pagination } = await storeService.listStores(req.query, getTenantScope(req));
-  return sendPaginated(res, items, pagination, 'Stores retrieved successfully');
+  const { items, pagination } = await storeService.listStores(
+    req.query,
+    getTenantScope(req)
+  );
+
+  return sendPaginated(
+    res,
+    items,
+    pagination,
+    'Stores retrieved successfully'
+  );
 }
 
 async function getStore(req, res) {
-  const store = await storeService.getStoreBySlug(req.params.slug, req.query, getTenantScope(req));
+  const store = await storeService.getStoreBySlug(
+    req.params.slug,
+    req.query,
+    getTenantScope(req)
+  );
+
   return sendSuccess(res, store, 'Store retrieved successfully');
 }
 
@@ -22,7 +47,18 @@ async function listStoreProducts(req, res) {
     req.query,
     getTenantScope(req)
   );
-  return sendPaginated(res, items, pagination, 'Products retrieved successfully');
+
+  return sendPaginated(
+    res,
+    items,
+    pagination,
+    'Products retrieved successfully'
+  );
 }
 
-module.exports = { listStores, getStore, listStoreProducts };
+module.exports = {
+  getMarketplaceStats,
+  listStores,
+  getStore,
+  listStoreProducts,
+};
