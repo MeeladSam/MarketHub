@@ -1,0 +1,29 @@
+-- PROPOSALS ONLY. Nothing here is executed by the application, and every statement is commented
+-- out. Per project rules the shared schema is not changed without approval.
+--
+-- Create an index ONLY if 02-explain-storefront.sql shows a scan or filesort on the matching
+-- query AND 01-inspect-schema.sql shows no existing index that already serves it.
+-- Coordinate with the partitioning owner first: if products is partitioned, a unique index must
+-- include the partition key (non-unique indexes like these do not).
+--
+-- Safe trial (MySQL 8): create the index INVISIBLE, then enable it for ONE session only:
+--   SET SESSION optimizer_switch = 'use_invisible_indexes=on';
+-- Re-run the EXPLAIN ANALYZE queries and compare. Other sessions keep ignoring the index.
+-- On 50M rows the build is long and adds write cost to every insert and every is_active change.
+--
+-- Candidate A: store listing + counts (Q2, Q4, Q5). InnoDB appends the primary key to every
+-- secondary index, so created_at DESC, id DESC can be read as a backward scan.
+-- (If the primary key is composite because of partitioning, adapt the sort accordingly.)
+--
+-- CREATE INDEX idx_products_store_tenant_active_created
+--     ON products (store_id, tenant_id, is_active, created_at) INVISIBLE;
+--
+-- Candidate B: related products (Q7, Q9). Only if A does not already make Q7 fast.
+--
+-- CREATE INDEX idx_products_store_tenant_active_category_created
+--     ON products (store_id, tenant_id, is_active, category, created_at) INVISIBLE;
+--
+-- After approval and evidence:  ALTER TABLE products ALTER INDEX <name> VISIBLE;
+-- Rollback:                     DROP INDEX <name> ON products;
+--
+-- Not proposed: an index on stores.name. LIKE '%term%' cannot use it, and stores is small.

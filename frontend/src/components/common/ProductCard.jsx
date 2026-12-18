@@ -4,7 +4,7 @@ import { Link } from 'react-router-dom';
 import Rating from './Rating.jsx';
 import Thumb from './Thumb.jsx';
 import { formatMoney } from '../../utils/format.js';
-import { useCart } from '../../context/CartContext.jsx';
+import useCart from '../../hooks/useCart.js';
 
 /**
  * Reusable product card. The link and the cart always use the product's own store

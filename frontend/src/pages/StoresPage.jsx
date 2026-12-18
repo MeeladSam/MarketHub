@@ -45,6 +45,7 @@ export default function StoresPage() {
           <h1>{q ? `Results for “${q}”` : 'Explore stores'}</h1>
           <p>Search every store on MarketHub by name.</p>
           <SearchBar
+          key={q}
             defaultValue={q}
             placeholder="Search stores…"
             onSearch={(value) => update({ q: value, page: null })}

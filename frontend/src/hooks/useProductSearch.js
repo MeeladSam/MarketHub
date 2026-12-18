@@ -1,32 +1,46 @@
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useState,
+} from 'react';
+
 import { useSearchParams } from 'react-router-dom';
+
 import { searchStoreProducts } from '../services/search/searchService.js';
+
 import {
   AVAILABILITY,
   DEFAULT_SORT,
   normalizeFilters,
   normalizeSort,
 } from '../services/search/searchRequest.js';
+
 import { formatPrice } from '../utils/data.js';
 
 const PAGE_SIZE = 12;
 
 function parsePage(value) {
   const page = Number(value);
-  return Number.isInteger(page) && page > 0 && page <= 1000000 ? page : 1;
+
+  return Number.isInteger(page) && page > 0 && page <= 1000000
+    ? page
+    : 1;
 }
 
-/** URL <-> state. Search and filters remain shareable through the URL. */
+/** Read search and filter state from URL parameters. */
 function readParams(params) {
   return {
     query: params.get('q') ?? '',
+
     filters: normalizeFilters({
       categories: params.getAll('category'),
       minPrice: params.get('minPrice'),
       maxPrice: params.get('maxPrice'),
       availability: params.get('availability'),
     }),
+
     sort: normalizeSort(params.get('sort')),
     page: parsePage(params.get('page')),
   };
@@ -35,7 +49,9 @@ function readParams(params) {
 function writeParams({ query, filters, sort, page }) {
   const params = new URLSearchParams();
 
-  if (query.trim()) params.set('q', query.trim());
+  if (query.trim()) {
+    params.set('q', query.trim());
+  }
 
   filters.categories.forEach((category) => {
     params.append('category', category);
@@ -78,25 +94,39 @@ function priceLabel({ minPrice, maxPrice }) {
 
 export default function useProductSearch(storeId, storeSlug = null) {
   const [params, setParams] = useSearchParams();
-  const key = params.toString();
+  const urlKey = params.toString();
 
   const state = useMemo(
-    () => readParams(new URLSearchParams(key)),
-    [key]
+    () => readParams(new URLSearchParams(urlKey)),
+    [urlKey]
   );
 
   const { query, filters, sort, page } = state;
 
-  const [results, setResults] = useState(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(null);
+  // A unique key for the exact search request.
+  const requestKey = useMemo(
+    () =>
+      JSON.stringify([
+        storeId,
+        storeSlug,
+        query,
+        filters,
+        sort,
+        page,
+      ]),
+    [storeId, storeSlug, query, filters, sort, page]
+  );
 
-  // Fetch search results and cancel outdated requests.
+  // Store results and errors together with their request key.
+  const [searchState, setSearchState] = useState({
+    requestKey: null,
+    results: null,
+    error: null,
+  });
+
+  // Fetch results and cancel outdated requests.
   useEffect(() => {
     const controller = new AbortController();
-
-    setLoading(true);
-    setError(null);
 
     searchStoreProducts(
       {
@@ -111,18 +141,64 @@ export default function useProductSearch(storeId, storeSlug = null) {
       controller.signal
     )
       .then((response) => {
-        setResults(response);
-        setLoading(false);
+        if (controller.signal.aborted) {
+          return;
+        }
+
+        setSearchState({
+          requestKey,
+          results: response,
+          error: null,
+        });
       })
       .catch((err) => {
-        if (err.name === 'AbortError') return;
+        if (
+          controller.signal.aborted ||
+          err.name === 'AbortError'
+        ) {
+          return;
+        }
 
-        setError(err);
-        setLoading(false);
+        setSearchState({
+          requestKey,
+          results: null,
+          error: err,
+        });
       });
 
-    return () => controller.abort();
-  }, [storeId, storeSlug, state]);
+    return () => {
+      controller.abort();
+    };
+  }, [
+    storeId,
+    storeSlug,
+    query,
+    filters,
+    sort,
+    page,
+    requestKey,
+  ]);
+
+  // Only expose results belonging to the current request.
+  const isCurrentRequest =
+    searchState.requestKey === requestKey;
+
+  const currentResults = isCurrentRequest
+    ? searchState.results
+    : null;
+
+  // Additional protection: verify that results belong to the current store.
+  const results =
+    currentResults &&
+    String(currentResults.storeId) === String(storeId)
+      ? currentResults
+      : null;
+
+  const loading = !isCurrentRequest;
+
+  const error = isCurrentRequest
+    ? searchState.error
+    : null;
 
   const commit = useCallback(
     (patch, { replace = false } = {}) => {
@@ -141,19 +217,33 @@ export default function useProductSearch(storeId, storeSlug = null) {
   );
 
   const setQuery = useCallback(
-    (value) => commit({ query: value, page: 1 }, { replace: true }),
+    (value) =>
+      commit(
+        {
+          query: value,
+          page: 1,
+        },
+        { replace: true }
+      ),
     [commit]
   );
 
   const setSort = useCallback(
-    (value) => commit({ sort: normalizeSort(value), page: 1 }),
+    (value) =>
+      commit({
+        sort: normalizeSort(value),
+        page: 1,
+      }),
     [commit]
   );
 
   const setFilters = useCallback(
     (patch) =>
       commit({
-        filters: normalizeFilters({ ...filters, ...patch }),
+        filters: normalizeFilters({
+          ...filters,
+          ...patch,
+        }),
         page: 1,
       }),
     [commit, filters]
@@ -161,11 +251,14 @@ export default function useProductSearch(storeId, storeSlug = null) {
 
   const toggleCategory = useCallback(
     (category) => {
-      const alreadySelected = filters.categories.includes(category);
+      const alreadySelected =
+        filters.categories.includes(category);
 
       setFilters({
         categories: alreadySelected
-          ? filters.categories.filter((item) => item !== category)
+          ? filters.categories.filter(
+              (item) => item !== category
+            )
           : [...filters.categories, category],
       });
     },
@@ -174,7 +267,9 @@ export default function useProductSearch(storeId, storeSlug = null) {
 
   const setPage = useCallback(
     (nextPage) => {
-      commit({ page: parsePage(nextPage) });
+      commit({
+        page: parsePage(nextPage),
+      });
     },
     [commit]
   );
@@ -207,7 +302,10 @@ export default function useProductSearch(storeId, storeSlug = null) {
       });
     });
 
-    if (filters.minPrice !== null || filters.maxPrice !== null) {
+    if (
+      filters.minPrice !== null ||
+      filters.maxPrice !== null
+    ) {
       items.push({
         key: 'price',
         label: priceLabel(filters),
@@ -228,16 +326,24 @@ export default function useProductSearch(storeId, storeSlug = null) {
     (item) => {
       switch (item.key) {
         case 'query':
-          return commit({ query: '', page: 1 });
+          return commit({
+            query: '',
+            page: 1,
+          });
 
         case 'category':
           return toggleCategory(item.value);
 
         case 'price':
-          return setFilters({ minPrice: null, maxPrice: null });
+          return setFilters({
+            minPrice: null,
+            maxPrice: null,
+          });
 
         case 'availability':
-          return setFilters({ availability: AVAILABILITY.ALL });
+          return setFilters({
+            availability: AVAILABILITY.ALL,
+          });
 
         default:
           return undefined;
@@ -246,18 +352,12 @@ export default function useProductSearch(storeId, storeSlug = null) {
     [commit, toggleCategory, setFilters]
   );
 
-  // Never expose results belonging to another store.
-  const visibleResults =
-    results && String(results.storeId) === String(storeId)
-      ? results
-      : null;
-
   return {
     query,
     filters,
     sort,
     page,
-    results: visibleResults,
+    results,
     loading,
     error,
     activeFilters,

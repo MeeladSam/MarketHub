@@ -3,8 +3,12 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import Rating from '../common/Rating.jsx';
 import QuantitySelector from '../common/QuantitySelector.jsx';
-import { useCart, getMaxQuantity, MAX_PER_ORDER } from '../../context/CartContext.jsx';
 import { formatMoney } from '../../utils/format.js';
+import useCart from '../../hooks/useCart.js';
+import {
+  getMaxQuantity,
+  MAX_PER_ORDER,
+} from '../../utils/cart.js';
 
 function stockStatus(product) {
   if (!product.inStock) return { level: 'out', label: 'Sold out' };

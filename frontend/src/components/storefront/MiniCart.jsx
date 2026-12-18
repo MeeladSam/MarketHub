@@ -1,10 +1,11 @@
 // src/components/storefront/MiniCart.jsx
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { useCart, getMaxQuantity } from '../../context/CartContext.jsx';
 import QuantitySelector from '../common/QuantitySelector.jsx';
 import Thumb from '../common/Thumb.jsx';
 import { formatMoney } from '../../utils/format.js';
+import useCart from '../../hooks/useCart.js';
+import { getMaxQuantity } from '../../utils/cart.js';
 
 /** Cart dropdown for ONE store. It only lists items from `store.id`. */
 export default function MiniCart({ store }) {

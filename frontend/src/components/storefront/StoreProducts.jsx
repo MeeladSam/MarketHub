@@ -67,18 +67,21 @@ export default function StoreProducts({ store }) {
           )}
         </div>
 
-        <ProductSearchToolbar
-          storeName={store.name}
-          query={query}
-          onQueryChange={setQuery}
-          sort={sort}
-          onSortChange={setSort}
-          filterCount={activeFilters.filter(
-            (item) => item.key !== 'query'
-          ).length}
-          filtersOpen={filtersOpen}
-          onToggleFilters={() => setFiltersOpen((open) => !open)}
-        />
+      <ProductSearchToolbar
+  key={query}
+  storeName={store.name}
+  query={query}
+  onQueryChange={setQuery}
+  sort={sort}
+  onSortChange={setSort}
+  filterCount={activeFilters.filter(
+    (item) => item.key !== 'query'
+  ).length}
+  filtersOpen={filtersOpen}
+  onToggleFilters={() =>
+    setFiltersOpen((open) => !open)
+  }
+/>
 
         <ActiveFilters
           items={activeFilters}
@@ -88,18 +91,19 @@ export default function StoreProducts({ store }) {
 
         <div className="sf-shop__layout">
           <ProductFilters
-            facets={results?.facets}
-            filters={filters}
-            isOpen={filtersOpen}
-            hasActive={hasActiveFilters}
-            onToggleCategory={toggleCategory}
-            onPriceChange={applyPrice}
-            onAvailabilityChange={(availability) =>
-              setFilters({ availability })
-            }
-            onClearAll={clearAll}
-            onClose={() => setFiltersOpen(false)}
-          />
+  key={`${filters.minPrice ?? ''}-${filters.maxPrice ?? ''}`}
+  facets={results?.facets}
+  filters={filters}
+  isOpen={filtersOpen}
+  hasActive={hasActiveFilters}
+  onToggleCategory={toggleCategory}
+  onPriceChange={applyPrice}
+  onAvailabilityChange={(availability) =>
+    setFilters({ availability })
+  }
+  onClearAll={clearAll}
+  onClose={() => setFiltersOpen(false)}
+/>
 
           <div className="sf-shop__results" aria-busy={loading}>
             {loading && !results && (

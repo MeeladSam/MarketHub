@@ -1,5 +1,5 @@
 
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { AVAILABILITY } from '../../services/search/searchRequest.js';
 import { formatPrice } from '../../utils/data.js';
 
@@ -20,11 +20,6 @@ export default function ProductFilters({
 
   const [min, setMin] = useState(filters.minPrice ?? '');
   const [max, setMax] = useState(filters.maxPrice ?? '');
-
-  useEffect(() => {
-    setMin(filters.minPrice ?? '');
-    setMax(filters.maxPrice ?? '');
-  }, [filters.minPrice, filters.maxPrice]);
 
   const submitPrice = (event) => {
     event.preventDefault();
@@ -69,7 +64,9 @@ export default function ProductFilters({
           return (
             <label
               key={value}
-              className={`check ${!checked && count === 0 ? 'is-disabled' : ''}`}
+              className={`check ${
+                !checked && count === 0 ? 'is-disabled' : ''
+              }`}
             >
               <input
                 type="checkbox"
@@ -84,43 +81,45 @@ export default function ProductFilters({
         })}
       </fieldset>
 
-      <form className="filter-group" onSubmit={submitPrice}>
+      <fieldset className="filter-group">
         <legend>Price range</legend>
 
-        <div className="price-inputs">
-          <label>
-            <span className="visually-hidden">Minimum price</span>
-            <input
-              type="number"
-              min="0"
-              step="0.01"
-              inputMode="decimal"
-              placeholder={`Min ${formatPrice(bounds.min)}`}
-              value={min}
-              onChange={(event) => setMin(event.target.value)}
-            />
-          </label>
+        <form onSubmit={submitPrice}>
+          <div className="price-inputs">
+            <label>
+              <span className="visually-hidden">Minimum price</span>
+              <input
+                type="number"
+                min="0"
+                step="0.01"
+                inputMode="decimal"
+                placeholder={`Min ${formatPrice(bounds.min)}`}
+                value={min}
+                onChange={(event) => setMin(event.target.value)}
+              />
+            </label>
 
-          <span aria-hidden="true">–</span>
+            <span aria-hidden="true">–</span>
 
-          <label>
-            <span className="visually-hidden">Maximum price</span>
-            <input
-              type="number"
-              min="0"
-              step="0.01"
-              inputMode="decimal"
-              placeholder={`Max ${formatPrice(bounds.max)}`}
-              value={max}
-              onChange={(event) => setMax(event.target.value)}
-            />
-          </label>
-        </div>
+            <label>
+              <span className="visually-hidden">Maximum price</span>
+              <input
+                type="number"
+                min="0"
+                step="0.01"
+                inputMode="decimal"
+                placeholder={`Max ${formatPrice(bounds.max)}`}
+                value={max}
+                onChange={(event) => setMax(event.target.value)}
+              />
+            </label>
+          </div>
 
-        <button type="submit" className="btn btn--ghost btn--sm">
-          Apply price
-        </button>
-      </form>
+          <button type="submit" className="btn btn--ghost btn--sm">
+            Apply price
+          </button>
+        </form>
+      </fieldset>
 
       <fieldset className="filter-group">
         <legend>Availability</legend>
