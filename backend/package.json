@@ -4,7 +4,7 @@
   "description": "",
   "main": "index.js",
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1",
+    "test": "node --test tests/hardening/environment/lab-guard.test.js tests/hardening/remediation/identifier.test.js tests/hardening/remediation/schema-contract.test.js tests/monitoring/alerts.test.js tests/monitoring/history.test.js tests/monitoring/runbooks.test.js",
     "start": "node src/server.js",
     "dev": "node --watch src/server.js"
   },
