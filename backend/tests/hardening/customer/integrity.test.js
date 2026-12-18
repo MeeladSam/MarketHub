@@ -16,7 +16,7 @@ test('013 enforces links without application validation', async t => {
     await db.query("INSERT INTO stores VALUES (3,1,'Third','third','SAR',NOW())");
     await db.query('INSERT INTO mh_store_access(store_id) VALUES (3)');
     await db.query("INSERT INTO mh_accounts(id,email,full_name,password_hash) VALUES (2,'demo@example.invalid','Demo','no-login')");
-    await db.query("INSERT INTO customers VALUES(3,1,3,'demo@example.invalid','Demo','Buyer','PS',NOW())");
+    await db.query("INSERT INTO customers(id,tenant_id,store_id,email,first_name,last_name,country_code,created_at) VALUES(3,1,3,'demo@example.invalid','Demo','Buyer','PS',NOW())");
     await db.query('INSERT INTO mh_customer_links VALUES (2,3,3)');
 
     async function reject(label, sql, errno, expected) {
@@ -37,7 +37,7 @@ test('013 enforces links without application validation', async t => {
     await reject('wrong store update', 'UPDATE mh_customer_links SET store_id=1 WHERE account_id=2', 1452, 'fk_link_store_customer');
     await reject('wrong customer update', 'UPDATE mh_customer_links SET customer_id=2 WHERE account_id=2', 1452, 'fk_link_store_customer');
     await reject('wrong customer tenant', 'UPDATE customers SET tenant_id=2 WHERE id=3', 1452, 'fk_customer_store_tenant');
-    await reject('wrong tenant insert', "INSERT INTO customers VALUES(4,2,3,'bad@example.invalid','Test','Only','PS',NOW())",
+    await reject('wrong tenant insert', "INSERT INTO customers(id,tenant_id,store_id,email,first_name,last_name,country_code,created_at) VALUES(4,2,3,'bad@example.invalid','Test','Only','PS',NOW())",
         1452, 'fk_customer_store_tenant');
     await reject('move linked customer', 'UPDATE customers SET store_id=1 WHERE id=3', 1451, 'fk_link_store_customer');
     await reject('move parent store', 'UPDATE stores SET tenant_id=2 WHERE id=3', 1451, 'fk_customer_store_tenant');

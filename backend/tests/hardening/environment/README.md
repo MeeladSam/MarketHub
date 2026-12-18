@@ -1,6 +1,6 @@
 # Isolated database hardening lab
 
-Use only fresh, disposable instances with synthetic data. The schema in this directory is a representative subset of the MarketHub tables. It uses the observed legacy status values, types required by the repositories and migrations, and the existing simple order indexes. It does not reproduce the live dataset, every column, or every constraint. Verify real schema definitions separately before deployment.
+Use only fresh, disposable instances with synthetic data. The schema in this directory is a representative subset of the MarketHub tables. It uses the observed legacy status values, types required by the repositories and migrations, and the existing simple order indexes. The selected commerce domains match the pinned pre-final schema (6f0c886), with deliberate differences in indexes and objects installed by later migrations. It does not reproduce the live dataset, every column, or every constraint. Verify real schema definitions separately before deployment.
 
 ## Provision a new lab
 
