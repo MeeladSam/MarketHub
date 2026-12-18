@@ -1,6 +1,7 @@
 const { randomUUID } = require('node:crypto');
 const {
     MAX_QUANTITY,
+    MAX_CART_LINES,
     validateId
 } = require('../utils/cart.validation');
 
@@ -20,6 +21,10 @@ const ADD_ITEM_SCRIPT = `
         redis.call('HGET', KEYS[1], ARGV[1]) or '0'
     )
 
+    if redis.call('HEXISTS', KEYS[1], ARGV[1]) == 0 then
+        local lines = redis.call('HLEN', KEYS[1]) - redis.call('HEXISTS', KEYS[1], '@revision')
+        if lines >= tonumber(ARGV[6]) then return -3 end
+    end
     local quantity = current + tonumber(ARGV[2])
 
     if quantity > tonumber(ARGV[3]) then
@@ -173,7 +178,8 @@ function createCartRepository(
                 String(quantity),
                 String(MAX_QUANTITY),
                 String(ttl),
-                randomUUID()
+                randomUUID(),
+                String(MAX_CART_LINES)
             ]
         });
     }

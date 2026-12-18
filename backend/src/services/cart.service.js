@@ -123,6 +123,7 @@ function createCartService(
             throw new CartError('Cart unavailable. Retry the same request.', 503);
         }
         if (Number(result) === -2) throw new CartError('Cart request key already used', 409);
+        if (Number(result) === -3) throw new CartError('Cart cannot contain more than 100 distinct products', 409);
 
         if (Number(result) === -1) {
             throw new CartError(

@@ -3,6 +3,7 @@ const {
 } = require('./auth.validation');
 
 const MAX_QUANTITY = 99;
+const MAX_CART_LINES = 100;
 
 function validateId(value, fieldName) {
     if (
@@ -92,6 +93,7 @@ function validateUpdateItem(body) {
 
 module.exports = {
     MAX_QUANTITY,
+    MAX_CART_LINES,
     validateId,
     validateAddItem,
     validateUpdateItem
