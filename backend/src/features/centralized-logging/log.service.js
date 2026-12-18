@@ -112,7 +112,12 @@ async function stopLogging(timeoutMs = 15000) {
   return queue.length === 0 && !activeFlush;
 }
 
+function getLogStatus() {
+  return { remaining: queue.length, dropped };
+}
+
 module.exports = {
+  getLogStatus,
   stopLogging,
   writeLog,
   startLogging,

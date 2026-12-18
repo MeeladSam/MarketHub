@@ -1,5 +1,9 @@
 require('dotenv').config();
 const { composeApplication } = require('./composition');
+const { writeSync } = require('node:fs');
+
+const HTTP_DRAIN_MS = 4000;
+const SHUTDOWN_BUDGET_MS = 20000;
 
 async function startServer() {
     const port = Number(process.env.PORT || 5000);
@@ -20,7 +24,21 @@ async function startServer() {
         const shutdown = () => {
             if (shuttingDown) return;
             shuttingDown = true;
+            // C03: the deadline starts on signal reception, including in-flight HTTP,
+            // pool waiters and dependency closure. An interrupted commit is ambiguous.
+            const deadline = setTimeout(() => {
+                const remaining = logging?.getLogStatus() ?? { remaining: 0, dropped: 0 };
+                writeSync(2, 'Shutdown deadline exceeded; SQL outcomes may require receipt recovery; logs ' +
+                    JSON.stringify(remaining) + '\n');
+                process.exit(1);
+            }, SHUTDOWN_BUDGET_MS);
+            const httpDrain = setTimeout(() => {
+                process.exitCode = 1;
+                console.error('Shutdown interrupted active HTTP requests; recover uncertain checkout outcomes by receipt');
+                server.closeAllConnections();
+            }, HTTP_DRAIN_MS);
             server.close(async () => {
+                clearTimeout(httpDrain);
                 const tasks = [Promise.resolve().then(close)];
                 if (logging) tasks.push(logging.stopLogging());
                 const results = await Promise.allSettled(tasks);
@@ -32,6 +50,7 @@ async function startServer() {
                         process.exitCode = 1;
                     });
                 }
+                clearTimeout(deadline);
             });
         };
         process.once('SIGINT', shutdown);
