@@ -46,7 +46,7 @@ async function getCustomerOrders(
         throw createError('Invalid order status', 400);
     }
 
-    return repository.getCustomerOrders(
+    const result = await repository.getCustomerOrders(
         tenantId,
         storeId,
         customerId,
@@ -54,6 +54,10 @@ async function getCustomerOrders(
         limit,
         status
     );
+    if (result.orders.some(order => !Number.isSafeInteger(order.id) || order.id <= 0)) {
+        throw createError('Order ID exceeds the supported commerce range', 409);
+    }
+    return result;
 }
 
 async function getOrderDetails(
@@ -72,6 +76,7 @@ async function getOrderDetails(
         throw createError('Order not found', 404);
     }
 
+    if (!Number.isSafeInteger(order.id) || order.id <= 0) throw createError('Order ID exceeds the supported commerce range', 409);
     return order;
 }
 

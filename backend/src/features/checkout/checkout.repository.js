@@ -63,6 +63,11 @@ async function createOrder(connection, order) {
         ]
     );
 
+    // mysql2 preserves unsafe BIGINT values as strings with supportBigNumbers.
+    // A generated ID outside the commerce contract must roll back this order.
+    if (!Number.isSafeInteger(result.insertId) || result.insertId <= 0) {
+        throw Object.assign(new Error('Order ID exceeds the supported commerce range'), { statusCode: 409 });
+    }
     return result.insertId;
 }
 

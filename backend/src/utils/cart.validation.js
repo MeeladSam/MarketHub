@@ -35,6 +35,16 @@ function validateId(value, fieldName) {
     return id;
 }
 
+// Commerce currently uses safe JS integers for product, customer and order IDs.
+// Account IDs retain their full unsigned BIGINT string representation.
+function validateCommerceId(value, fieldName) {
+    const id = validateId(value, fieldName);
+    if (BigInt(id) > BigInt(Number.MAX_SAFE_INTEGER)) {
+        throw new ValidationError(`Unsupported ${fieldName}: exceeds the commerce identifier range`);
+    }
+    return id;
+}
+
 function validateQuantity(quantity) {
     if (
         !Number.isInteger(quantity) ||
@@ -75,7 +85,7 @@ function validateAddItem(body) {
     validateFields(body, ['productId', 'quantity']);
 
     return {
-        productId: validateId(
+        productId: validateCommerceId(
             body.productId,
             'product ID'
         ),
@@ -95,6 +105,7 @@ module.exports = {
     MAX_QUANTITY,
     MAX_CART_LINES,
     validateId,
+    validateCommerceId,
     validateAddItem,
     validateUpdateItem
 };

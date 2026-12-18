@@ -5,6 +5,7 @@ const checkout = require('../checkout/checkout.service');
 const customers = require('../customer-orders/orders.service');
 const merchant = require('../merchant-orders/merchant-orders.controller');
 const pool = require('../../config/database');
+const { validateCommerceId } = require('../../utils/cart.validation');
 
 function apiError(message, statusCode) {
     return Object.assign(new Error(message), { statusCode });
@@ -105,7 +106,7 @@ function mountOrderIntegration(app, dependencies) {
             throw apiError('Cart service returned an invalid revision', 503);
         }
         return {
-            items: cart.items.map(({ productId, quantity }) => ({ productId: Number(productId), quantity })),
+            items: cart.items.map(({ productId, quantity }) => ({ productId: Number(validateCommerceId(productId, 'product ID')), quantity })),
             cartRevision: cartCleanup ? cart.revision : null
         };
     }
@@ -152,7 +153,7 @@ function mountOrderIntegration(app, dependencies) {
     }));
     app.get(prefix + '/customer-orders/:orderId', ...customerAuth, endpoint(async (req) => {
         const scope = await customerScope(req);
-        return customers.getOrderDetails(scope.tenantId, scope.storeId, scope.customerId, Number(req.params.orderId));
+        return customers.getOrderDetails(scope.tenantId, scope.storeId, scope.customerId, Number(validateCommerceId(req.params.orderId, 'order ID')));
     }));
 
     async function setMerchantScope(req, res, next) {

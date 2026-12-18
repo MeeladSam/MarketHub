@@ -1,5 +1,6 @@
 const {
     validateId,
+    validateCommerceId,
     validateAddItem,
     validateUpdateItem
 } = require('../utils/cart.validation');
@@ -153,10 +154,7 @@ function createCartService(
             storeId
         );
 
-        const product = validateId(
-            productId,
-            'product ID'
-        );
+        const product = validateCommerceId(productId, 'product ID');
 
         const data = validateUpdateItem(body);
 
