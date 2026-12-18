@@ -9,7 +9,7 @@ Use an empty process environment for service settings before loading the private
 Never point these tests at staging. The suites insert data and deliberately inject failures.
 
 On a fresh synthetic fixture apply 001 and 002 then proposed 003 through 010 in numeric
-order as the isolated owner. Keep two historical payment attempts for order 241.
+order as the isolated owner, followed by 014 for authenticated checkout. Keep two historical payment attempts for order 241.
 006 defines account links and grants, 007 extends analytics access, 008 indexes products,
 009 changes account generation and installs a trigger, 010 extends product permissions.
 Check the trigger is present before enabling authentication. These remain proposals.

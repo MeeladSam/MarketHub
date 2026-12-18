@@ -10,7 +10,7 @@ Redis updates follow SQL commit. A failure can leave a valid link with an empty 
 
 ## Fresh disposable demo
 
-Use a clean PowerShell session, Node 24 and npm ci in backend and frontend. Generate three **different** disposable fixtures via ../environment/README.md, stopping after the Redis sentinel and the initial 001–004 grants. Use distinct lab IDs, isolated loopback ports, random strong credentials and DB 13 on a dedicated Redis. Never use existing marketplace data. For each new fixture, have its lab owner apply proposed 005 through 010 in order, then 013. Leave the independent events scripts 011/012 alone. Do not enable scheduled jobs.
+Use a clean PowerShell session, Node 24 and npm ci in backend and frontend. Generate three **different** disposable fixtures via ../environment/README.md, stopping after the Redis sentinel and the initial 001–004 grants. Use distinct lab IDs, isolated loopback ports, random strong credentials and DB 13 on a dedicated Redis. Never use existing marketplace data. For each new fixture, have its lab owner apply proposed 005 through 010 in order, then 013 and 014. Leave the independent events scripts 011/012 alone. Do not enable scheduled jobs.
 
 For the integrity fixture only, insert this historical link **before** applying 013:
 
