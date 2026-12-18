@@ -36,6 +36,10 @@ test('Installed event queue and checkpoint on the disposable schema', async t =>
         await run();
         assert.equal(await count('events_partitioned'), 3);
         assert.equal(await count('events_sync_queue'), 0);
+        const [[parity]] = await sql.query(`SELECT COUNT(*) AS n FROM events e JOIN events_partitioned p
+            ON p.id=e.id AND p.occurred_at=e.occurred_at
+            WHERE e.id=3 AND NOT (p.tenant_id <=> e.tenant_id AND p.store_id <=> e.store_id AND p.event_type <=> e.event_type)`);
+        assert.equal(parity.n, 0);
     });
     await t.test('Broken source rolls back copied rows and progress', async () => {
         await insert(sql, 4);
@@ -56,5 +60,18 @@ test('Installed event queue and checkpoint on the disposable schema', async t =>
         assert.equal(await count('events_sync_queue'), 0);
         assert.equal(await count('events_partitioned'), 5);
         assert.equal((await state()).processed_rows, 5);
+    });
+    await t.test('T03 detects a mismatched duplicate after the current procedure consumes the queue', async () => {
+        await insert(sql, 6);
+        await sql.query("INSERT INTO events_partitioned VALUES(6,1,1,'different','2026-01-02')");
+        await run();
+        const [[result]] = await sql.query(`SELECT COUNT(*) AS mismatches FROM events e JOIN events_partitioned p
+            ON p.id=e.id AND p.occurred_at=e.occurred_at
+            WHERE e.id=6 AND NOT (p.tenant_id <=> e.tenant_id AND p.store_id <=> e.store_id AND p.event_type <=> e.event_type)`);
+        const pending = await count('events_sync_queue');
+        // Characterize the current implementation. This test does not assert successful reconciliation.
+        console.log('T03 drift', JSON.stringify({ mismatches: result.mismatches, pending }));
+        assert.equal(result.mismatches, 1);
+        assert.equal(pending, 0);
     });
 });
