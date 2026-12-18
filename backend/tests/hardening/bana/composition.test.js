@@ -223,6 +223,39 @@ test('real application composition shares identity, sessions, carts and committe
         const [[after]] = await sql.execute('SELECT stock_qty AS units FROM products WHERE id = 102');
         assert.equal(after.units, stock.units - 1);
     });
+    await suite.test('S04 suspension rejects new requests and allows an admitted checkout to finish', async () => {
+        const buyerToken = other.token;
+        await call('/cart/1/items', { token: buyerToken, method: 'POST', body: { productId: 101, quantity: 1 } });
+        const accepted = await call('/stores/1/checkout/quote', { token: buyerToken, method: 'POST' });
+        const repository = require('../../../src/features/checkout/checkout.repository');
+        const lock = repository.lockProduct;
+        let reached, resume;
+        const entered = new Promise(resolve => { reached = resolve; });
+        const release = new Promise(resolve => { resume = resolve; });
+        repository.lockProduct = async (...args) => {
+            reached();
+            await release;
+            return lock(...args);
+        };
+        const body = { shippingCity: 'Nablus', shippingCountry: 'PS', cartFingerprint: accepted.cartFingerprint,
+            payment: { method: 'cod' } };
+        const key = randomUUID();
+        const pending = call('/stores/1/checkout', { token: buyerToken, method: 'POST', body, key, status: 201 });
+        try {
+            await entered;
+            await sql.execute('UPDATE mh_accounts SET is_active=FALSE WHERE id=?', [other.user.id]);
+            await call('/stores/1/checkout', { token: buyerToken, method: 'POST', body, key: randomUUID(), status: 403 });
+            await call('/stores/1/customer-orders', { token: buyerToken, status: 403 });
+        } finally {
+            repository.lockProduct = lock;
+            resume();
+        }
+        const committed = await pending;
+        const [[row]] = await sql.execute('SELECT COUNT(*) AS n FROM orders WHERE id=?', [committed.orderId]);
+        assert.equal(row.n, 1);
+        console.log('S04 admitted checkout committed; post-suspension requests denied');
+    });
+
     await suite.test('expires or revokes exact session and rechecks active account', async () => {
         const sid = verifyToken(secondSession.token).sid;
         const forgedOwner = generateToken(other.user.id, sid);
