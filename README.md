@@ -87,3 +87,5 @@ npm --prefix frontend run build
 Use [guarded commerce tests](backend/tests/hardening/environment/README.md), [T04/T05 experiments](backend/tests/hardening/experiments/README.md), [plan measurement](backend/tests/hardening/performance/README.md) and [013 checks](backend/tests/hardening/customer/README.md) on distinct fresh fixtures. The backend npm test script is a placeholder. The [event evidence](docs/database-evidence/T06/) and [restored-copy measurements](https://github.com/sulieman-tantawi/MarketHub/tree/6f0c886fba2570cb8ad0f383c9fd1c6874c4d0f5/docs/database-evidence) cover specific earlier builds. See the [schema and ERD](https://github.com/sulieman-tantawi/MarketHub/tree/6f0c886fba2570cb8ad0f383c9fd1c6874c4d0f5/docs/schema).
 
 Payment is simulated. Final storefront-to-Redis behavior, live replica routing, Vite remediation, shared deployment and final-scale acceptance remain open. Keep the development server local.
+
+Authenticated checkout requires proposed migration 014 after 003. See [014 deployment notes](backend/migrations/proposed/014_checkout_cart_revision.md). Do not apply to shared data without the agreed migration review.

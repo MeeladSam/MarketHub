@@ -27,3 +27,5 @@ Use the independently approved release process with your own migrations ledger. 
 Pinned evidence from 2ccda7e is in docs/database-evidence/T06. The focused events.test.js checks an independent guarded MySQL/Redis fixture via node --env-file=PATH --test backend/tests/hardening/pre-final/events.test.js. It consumes events; use a fresh schema. See the customer demo for browser and SQL examples. Replica browsing remains optional and authoritative reads use primary.
 
 The optional worker and logging middleware were integrated in f9dbabd. See the [root setup](../../../../README.md) for the explicit logging switch and separate worker commands. The launcher does not provision Elasticsearch or Kibana.
+
+Authenticated composition now requires proposed 014 (D01). The guarded apply-lab helper includes 014 after the original migrations. See [014 deployment notes](../../../../backend/migrations/proposed/014_checkout_cart_revision.md).

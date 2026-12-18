@@ -39,6 +39,14 @@ async function composeApplication() {
                           m.id AS movementId, o.id AS outboxId
             FROM mh_accounts a, mh_customer_links l, mh_store_grants g, mh_store_access s,
                  checkout_requests r, payments p, inventory_movements m, product_sync_outbox o LIMIT 0`);
+        const [revisionIndex] = await pool.query(`SELECT GROUP_CONCAT(column_name ORDER BY seq_in_index) AS columns_list
+            FROM information_schema.statistics
+            WHERE table_schema=DATABASE() AND table_name='checkout_requests'
+                AND index_name='uq_checkout_cart_revision' AND non_unique=0
+            GROUP BY index_name`);
+        if (revisionIndex[0]?.columns_list !== 'tenant_id,store_id,customer_id,cart_revision_digest') {
+            throw new Error('Authenticated checkout requires migration 014');
+        }
         if (process.env.MARKETHUB_CUSTOMER_PROVISIONING_STORES) {
             const [keys] = await pool.query(`SELECT table_name AS child, referenced_table_name AS parent,
                 GROUP_CONCAT(CONCAT(column_name,'=',referenced_column_name) ORDER BY ordinal_position) AS pairs

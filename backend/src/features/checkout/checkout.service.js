@@ -288,7 +288,18 @@ async function placeOrderAttempt(data, request, connection) {
         ...(data.cartRevision ? { cartRevision: data.cartRevision } : {})
     };
 
-    if (request) await repository.completeRequest(connection, data, request, result);
+    if (request) {
+        try {
+            await repository.completeRequest(connection, data, request, result);
+        } catch (error) {
+            // D01: a different key already consumed this scoped revision.
+            // The transaction helper rolls back every order side effect.
+            if (error.code === 'ER_DUP_ENTRY' && data.cartRevision) {
+                throw createError('This cart revision has already been purchased. Recover the original checkout or update the cart.', 409);
+            }
+            throw error;
+        }
+    }
     return result;
 }
 
