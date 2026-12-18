@@ -98,6 +98,8 @@ async function changeStatus(actor, id, { expectedStatus, status, cashCollected =
             throw failure('Order status changed. Refresh and try again.', 409);
         }
     });
+    // S01: the integrated route independently verifies the read grant.
+    if (scope.readAllowed === false) return { id, status };
     return details(scope, id);
 }
 

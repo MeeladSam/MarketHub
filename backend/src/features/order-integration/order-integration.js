@@ -168,7 +168,16 @@ function mountOrderIntegration(app, dependencies) {
                     if (error.statusCode !== 401 && error.statusCode !== 403) throw error;
                 }
             }
-            req.orderActor = { ...scope, role: 'merchant', fulfillmentAllowed };
+            let readAllowed = req.tenant.permission === 'orders:read';
+            if (!readAllowed) {
+                try {
+                    const grant = await tenantService.authorize(req.account.id, String(storeId), 'orders:read');
+                    readAllowed = grant.permission === 'orders:read';
+                } catch (error) {
+                    if (error.statusCode !== 401 && error.statusCode !== 403) throw error;
+                }
+            }
+            req.orderActor = { ...scope, role: 'merchant', fulfillmentAllowed, readAllowed };
             return next();
         } catch (error) {
             return res.status(error.statusCode || 500).json({ message: error.statusCode ? error.message : 'Internal server error' });

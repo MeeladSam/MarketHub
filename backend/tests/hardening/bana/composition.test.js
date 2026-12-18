@@ -173,21 +173,34 @@ test('real application composition shares identity, sessions, carts and committe
             method: 'PATCH', token: merchant.token, status: httpStatus, body: { expectedStatus, status, cashCollected }
         });
         await update('pending', 'confirmed', 403);
+        await sql.execute("DELETE FROM mh_store_grants WHERE account_id=? AND permission='orders:read'", [record.insertId]);
         await sql.execute("INSERT INTO mh_store_grants VALUES (?,1,'orders:fulfill')", [record.insertId]);
-        await update('pending', 'confirmed');
-        await update('confirmed', 'processing');
+        await call('/stores/1/merchant-orders/' + saved.orderId, { token: merchant.token, status: 403 });
+        await call('/stores/2/merchant-orders/' + saved.orderId + '/status', {
+            token: merchant.token, method: 'PATCH', status: 403,
+            body: { expectedStatus: 'pending', status: 'confirmed' }
+        });
+        assert.deepEqual(await update('pending', 'confirmed'), { id: saved.orderId, status: 'confirmed' });
+        await sql.execute("INSERT INTO mh_store_grants VALUES (?,1,'orders:read')", [record.insertId]);
+        const detail = await update('confirmed', 'processing');
+        assert.equal(detail.status, 'processing');
+        assert.ok(Array.isArray(detail.items));
+        assert.ok(detail.payment);
         await update('processing', 'shipped');
         await update('shipped', 'delivered', 409);
+        await sql.execute("DELETE FROM mh_store_grants WHERE account_id=? AND permission='orders:read'", [record.insertId]);
         const payload = { expectedStatus: 'shipped', status: 'delivered', cashCollected: true };
         const attempts = await Promise.all(Array.from({ length: 2 }, () => fetch(base + path, {
             method: 'PATCH', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + merchant.token },
             body: JSON.stringify(payload)
         })));
         assert.deepEqual(attempts.map(resp => resp.status).sort(), [200, 409]);
+        assert.deepEqual(await attempts.find(resp => resp.status === 200).json(), { id: saved.orderId, status: 'delivered' });
         const [[payment]] = await sql.execute('SELECT status FROM payments WHERE checkout_order_id = ?', [saved.orderId]);
         assert.equal(payment.status, 'captured');
         await sql.execute('DELETE FROM mh_store_grants WHERE account_id = ?', [record.insertId]);
         await call('/stores/1/merchant-orders', { token: merchant.token, status: 403 });
+        await update('shipped', 'delivered', 403, true);
     });
     await suite.test('rebounds from a post-commit Redis command failure without consuming twice', async () => {
         const before = await snapshot();
