@@ -130,4 +130,3 @@ test('D01 scoped cart revision is consumed once', { timeout: 45000 }, async t =>
     assert.deepEqual(await state(),{orders:3,items:3,payments:3,movements:3,receipts:3,stock:17});
     console.log('D01 recovery',JSON.stringify(await state()));
 });
-
