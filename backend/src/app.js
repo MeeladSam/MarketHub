@@ -48,6 +48,40 @@ function createApp(orderDependencies) {
             const { createProfileRouter } = require('./routes/profile.routes');
             app.use('/api/profile', createProfileRouter(orderDependencies.profileService));
         }
+        if (orderDependencies.storeAccessService) {
+            const { createStoreAccessRouter } = require('./routes/storeAccessRoutes');
+            const { authenticate } = require('./middleware/auth.middleware');
+            const { createAuthorization } = require('./middleware/authorization.middleware');
+            const AppError = require('./utils/AppError');
+
+            const router = createStoreAccessRouter({
+                storeAccessService: orderDependencies.storeAccessService,
+                authenticate,
+                authorization: createAuthorization(orderDependencies.userRepository),
+                administratorRoles: orderDependencies.administratorRoles
+            });
+
+            router.use((error, req, res, next) => {
+                if (res.headersSent) return next(error);
+                if (error instanceof AppError && error.statusCode >= 400 && error.statusCode < 500) {
+                    return res.status(error.statusCode).json({
+                        success: false, message: error.message
+                    });
+                }
+                console.error('Store access operation failed', error.code || error.name);
+                return res.status(500).json({
+                    success: false, message: 'Internal server error'
+                });
+            });
+
+            app.use('/api', (req, res, next) => {
+                if (/^\/(store-access|merchant-access)(\/|$)/i.test(req.path)) {
+                    return router(req, res, next);
+                }
+                return next();
+            });
+        }
+
         if (orderDependencies.accountService) {
             const { createAccountRouter } = require('./routes/account.routes');
             const { createAuthorization } = require('./middleware/authorization.middleware');

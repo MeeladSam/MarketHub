@@ -1,4 +1,7 @@
 const { createApp } = require('./app');
+const { createStoreAccessRepository } = require('./repositories/storeAccessRepository');
+const { createStoreAccessService } = require('./services/storeAccessService');
+const { runTransaction } = require('./config/run-transaction');
 const pool = require('./config/database');
 const { createRedisClient } = require('./config/redis');
 const { getSecret } = require('./utils/token');
@@ -69,7 +72,11 @@ async function composeApplication() {
         const sessionService = createSessionService(createSessionRepository(redis, { prefix: prefix + ':session' }),
             { ttl: Number(process.env.SESSION_TTL_SECONDS || 3600) });
         const cartRepository = createCartRepository(redis, { prefix: prefix + ':cart', ttl: Number(process.env.CART_TTL_SECONDS || 604800) });
+        const storeAccessService = createStoreAccessService(
+            createStoreAccessRepository({ pool, runTransaction })
+        );
         const app = createApp({
+            storeAccessService,
             sessionService, sessionAccount: userRepository.findById, userRepository, customerIdentityRepository, administratorRoles, ready,
             authService: createAuthService(userRepository, sessionService),
             profileService: createProfileService(userRepository),
