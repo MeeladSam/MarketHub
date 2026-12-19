@@ -42,6 +42,38 @@ CHROME_EXECUTABLE, the frontend dependencies and a separate schema.
     node --env-file=<private-file> --test backend/tests/hardening/team/market.test.js
     node --env-file=<browser-file> backend/tests/hardening/bana/browser-smoke.cjs
 
+## Store Access and Merchant Orders
+
+For the combined HTTP test, follow the [full lab setup](../../../../README.md#prepare-one-database)
+through 014 on a fresh synthetic schema with the checkout and payment seeds. Use the
+[pre-final installer](../pre-final/README.md) in `clean` mode with an LF checkout,
+the pre-final event fixture and the event job disabled. Skip the standalone event
+table above. Do not pre-load merchant orders, accounts, access rows or grants.
+Give the restricted lab account the fixture DML described above. Use a private
+environment file with the loopback connection, lab identity, matching Redis DB 13
+sentinel, `MARKETHUB_TEST_REDIS_URL` and a disposable JWT secret. From the repository
+root in Linux with the backend dependencies installed and `LAB_ENV` set to its path, run the following command.
+
+    env -i HOME="$HOME" PATH="$PATH" NODE_ENV=test node --env-file="$LAB_ENV" --test backend/tests/hardening/team/store-access.test.js
+
+The test inserts synthetic data and uses real login, admin and merchant routes.
+The authoritative permission rows are in `mh_store_grants`. Admin grants add to the
+selected merchant/store pair. Revocation removes that pair's permissions only.
+The next authorization check uses the current grants, even on an existing session.
+A request already admitted before revocation may finish.
+
+| Store grants | List and details | Valid status change |
+| --- | --- | --- |
+| None | 403 | 403 |
+| `orders:read` | 200 | 403 |
+| `orders:fulfill` | 403 | 200, only `id` and `status` |
+| Both | 200 | 200 with details |
+
+The test checks unchanged commerce state on denied writes and accepts either valid
+serial outcome of a grant racing a revoke. It is separate from the offline `npm test` suite and
+the Store Access repository tests, which recreate their own dedicated test tables.
+Never run those DDL fixtures on the combined schema.
+
 ## Merchant index cost
 
 Use a new guarded lab with 005. As lab owner prepare empty copies:
