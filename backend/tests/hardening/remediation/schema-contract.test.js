@@ -28,4 +28,26 @@ test('T02 offline representative fixture matches selected pinned release domains
     assert.match(ddl,/unique key uq_customers_store_email \(store_id, email\)/);
     assert.match(ddl,/foreign key \(customer_id\) references customers\(id\)/);
 });
+
+test('concurrency fixture SKUs fit the product column and retain distinct UUIDs', async () => {
+    const { createProduct, primaryScope } = require('../experiments/support');
+    const skus = [];
+    const pool = {
+        async execute(sql, params) {
+            assert.match(sql, /INSERT INTO products/);
+            skus.push(params[2]);
+            return [{ insertId: skus.length }];
+        }
+    };
+
+    await createProduct(pool, primaryScope, 1);
+    await createProduct(pool, primaryScope, 1);
+
+    for (const sku of skus) {
+        assert.ok(sku.length <= 40, 'SKU length ' + sku.length + ' exceeds VARCHAR(40)');
+        assert.match(sku, /^HARD-[0-9a-f]{32}$/);
+    }
+    assert.equal(new Set(skus).size, 2);
+});
+
 module.exports={contract};

@@ -144,7 +144,8 @@ function checkoutData(scope, items, scenario, payment = { method: 'cod' }) {
 }
 
 async function createProduct(pool, { tenantId, storeId }, quantity, price = '5.25') {
-    const sku = 'HARD-' + randomUUID();
+    const sku = 'HARD-' + randomUUID().replaceAll('-', '');
+    assert.ok(sku.length <= 40, 'Experiment SKU exceeds products.sku VARCHAR(40)');
     const result = await rows(pool,
         `INSERT INTO products (tenant_id, store_id, sku, title, category, price, stock_qty, is_active, created_at)
          VALUES (?, ?, ?, 'Hardening fixture product', 'test', ?, ?, 1, NOW())`,
