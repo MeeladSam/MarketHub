@@ -314,6 +314,11 @@
   font-size: 0.85rem;
   overflow-wrap: anywhere;
 }
+.store-access-scope .access-row__permissions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 0.75rem;
+}
 .store-access-scope .access-row__meta {
   display: grid;
   justify-items: end;

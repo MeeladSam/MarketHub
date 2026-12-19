@@ -162,7 +162,7 @@ function StoreAccessManager({ token }) {
       {tab !== 'status' && loading && !ready && (
         <div className="access-loading" role="status">
           <span className="spinner" aria-hidden="true" />
-          Loading access dataâ€¦
+          Loading access data…
         </div>
       )}
 
@@ -186,7 +186,7 @@ function StoreAccessManager({ token }) {
             <section aria-label="Stores and assigned merchants">
               <AccessFilters
                 searchValue={storeFilters.q}
-                searchPlaceholder="Search stores or assigned merchantsâ€¦"
+                searchPlaceholder="Search stores or assigned merchants…"
                 onSearchChange={(q) => updateStoreFilters({ q })}
                 selects={[
                   {
@@ -235,7 +235,7 @@ function StoreAccessManager({ token }) {
             <section aria-label="Merchants and accessible stores">
               <AccessFilters
                 searchValue={merchantFilters.q}
-                searchPlaceholder="Search merchants or storesâ€¦"
+                searchPlaceholder="Search merchants or stores…"
                 onSearchChange={(q) => updateMerchantFilters({ q })}
                 selects={[
                   {
