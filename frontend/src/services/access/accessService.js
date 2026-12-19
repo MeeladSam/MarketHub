@@ -146,6 +146,7 @@ export async function grantStoreAccess({
   merchantId,
   storeId,
   permissions,
+  token,
 } = {}) {
   const payload = {
     merchantId: normalizeId(merchantId, 'merchantId'),
@@ -165,6 +166,7 @@ export async function grantStoreAccess({
 export async function revokeStoreAccess({
   merchantId,
   storeId,
+  token,
 } = {}) {
   const merchant = normalizeId(merchantId, 'merchantId');
   const store = normalizeId(storeId, 'storeId');

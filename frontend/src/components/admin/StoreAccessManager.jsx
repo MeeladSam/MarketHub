@@ -1,3 +1,4 @@
+import './store-access.css';
 
 import { useMemo, useState } from 'react';
 
@@ -50,7 +51,7 @@ const MERCHANT_COVERAGE_OPTIONS = [
 const countText = (shown, total, noun) =>
   `Showing ${shown} of ${pluralize(total, noun)}`;
 
-export default function StoreAccessManager({ token }) {
+function StoreAccessManager({ token }) {
   const [tab, setTab] = useState('stores');
 
   const access = useStoreAccess(token);
@@ -161,7 +162,7 @@ export default function StoreAccessManager({ token }) {
       {tab !== 'status' && loading && !ready && (
         <div className="access-loading" role="status">
           <span className="spinner" aria-hidden="true" />
-          Loading access data…
+          Loading access dataâ€¦
         </div>
       )}
 
@@ -185,7 +186,7 @@ export default function StoreAccessManager({ token }) {
             <section aria-label="Stores and assigned merchants">
               <AccessFilters
                 searchValue={storeFilters.q}
-                searchPlaceholder="Search stores or assigned merchants…"
+                searchPlaceholder="Search stores or assigned merchantsâ€¦"
                 onSearchChange={(q) => updateStoreFilters({ q })}
                 selects={[
                   {
@@ -234,7 +235,7 @@ export default function StoreAccessManager({ token }) {
             <section aria-label="Merchants and accessible stores">
               <AccessFilters
                 searchValue={merchantFilters.q}
-                searchPlaceholder="Search merchants or stores…"
+                searchPlaceholder="Search merchants or storesâ€¦"
                 onSearchChange={(q) => updateMerchantFilters({ q })}
                 selects={[
                   {
@@ -321,3 +322,5 @@ export default function StoreAccessManager({ token }) {
     </div>
   );
 }
+
+export default function ScopedStoreAccessManager(props) { return <div className="store-access-scope"><StoreAccessManager {...props} /></div>; }
