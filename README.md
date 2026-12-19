@@ -19,12 +19,14 @@ npm --prefix frontend ci
 
 ### Prepare one database
 
-Use a new disposable fixture or an independently approved clone with a verified migration ledger. Never run fixture scripts against an existing marketplace. A schema export can already contain migrated objects. Compare definitions first.
+Use a dedicated disposable lab for the fixture steps below. For an independently approved clone, compare existing objects against the migration ledger first. A schema export can already contain migrated objects. Never run fixture scripts against an existing marketplace.
 
 1. Follow the [isolated bootstrap](backend/tests/hardening/environment/README.md) through marker, synthetic schema, checkout and payment seeds, 001 inventory, 002 outbox, 003 checkout requests and 004 payments. Stop before test workloads. Use separate admin and restricted application accounts.
-2. Follow [team setup](backend/tests/hardening/team/README.md) for 005 merchant order index, 006 identity, 007 analytics grant, 008 product index, 009 session generation and 010 product permissions. For clean lab events use **only** the [pre-final fixture and installer](backend/tests/hardening/pre-final/README.md) instructions for 011 covering index, 012 sync queue and 013 customer scope. Files from 003 onward are under [proposed](backend/migrations/proposed/). On verified 013-first labs use upgrade mode. Keep the event job disabled.
-3. Verify constraints and grants, active store, approved enrollment pairs and any merchant/admin accounts. See [customer policy](backend/tests/hardening/customer/README.md). Use the generated lab marker and Redis namespace for guarded runs. For a manual fixture shopper enable store 1 in mh_store_access on a fresh isolated fixture only. Do not pre-enable it for automated provisioning tests.
-4. For shared rollout require owner review, verified backup and restore plan, DDL checksums, orphan and duplicate checks, capacity and lock review, event parity under a writer pause, definer and grant checks, and postflight verification. Stop on partial DDL. Never replay triggers blindly or activate scheduling by default.
+2. Follow [team setup](backend/tests/hardening/team/README.md) for **005–010 only** (merchant order index, identity, analytics grant, product index, session generation and product permissions). Skip the standalone team event fixture and let the pre-final installer handle 014. Files from 003 onward are under [proposed](backend/migrations/proposed/).
+3. Before running the installer, follow the [014 checkout preflight](backend/migrations/proposed/014_checkout_cart_revision.md). Confirm 003 is installed, stop checkout writers, verify the backup and ledger, and check for duplicate revisions within each tenant, store and customer. Stop for owner review on duplicates or schema drift. Never delete receipts to force success.
+4. Follow the [pre-final lab guide](backend/tests/hardening/pre-final/README.md). On the fresh lab load its events fixture, then run the installer once in `clean` mode for 011 covering index, 012 event synchronization, 013 customer scope and 014 checkout revision uniqueness. For a lab with 013 already installed, `upgrade` verifies its composite references and processes 011, 012 and 014. Keep the event job disabled. Authenticated startup requires 014. Verify the generated digest column, unique key order, receipt counts and order links before startup.
+5. Verify constraints and grants, active store, approved enrollment pairs and any merchant/admin accounts. See [customer policy](backend/tests/hardening/customer/README.md). Use the generated lab marker and Redis namespace for guarded runs. For a manual fixture shopper enable store 1 in mh_store_access on a fresh isolated fixture only. Do not pre-enable it for automated provisioning tests.
+6. Never use the lab installer on shared data. For shared rollout require owner review, verified backup and restore plan, DDL checksums, orphan and duplicate checks, capacity and lock review, event parity under a writer pause, definer and grant checks, and postflight verification. Stop on partial DDL. Never replay triggers blindly or activate scheduling by default.
 
 ### Configure and start
 
@@ -76,16 +78,16 @@ The outbox survives worker downtime. A fresh rebuild avoids stale documents. Sea
 
 ## Verification and evidence
 
+After installing the locked backend dependencies, run `npm test` inside `backend` or use the root command below. This offline suite covers lab guards, identifiers, fixture contracts and monitoring. It needs no credentials or running services. Database experiments and integration suites require explicit, separate commands on guarded disposable fixtures.
+
 ~~~powershell
 # From repository root, no service fixtures required
 node --test frontend/tests/customer-fields.test.js
-node --test backend/tests/hardening/environment/lab-guard.test.js
+npm --prefix backend test
 npm --prefix frontend run lint
 npm --prefix frontend run build
 ~~~
 
-Use [guarded commerce tests](backend/tests/hardening/environment/README.md), [T04/T05 experiments](backend/tests/hardening/experiments/README.md), [plan measurement](backend/tests/hardening/performance/README.md) and [013 checks](backend/tests/hardening/customer/README.md) on distinct fresh fixtures. The backend npm test script is a placeholder. The [event evidence](docs/database-evidence/T06/) and [restored-copy measurements](https://github.com/sulieman-tantawi/MarketHub/tree/6f0c886fba2570cb8ad0f383c9fd1c6874c4d0f5/docs/database-evidence) cover specific earlier builds. See the [schema and ERD](https://github.com/sulieman-tantawi/MarketHub/tree/6f0c886fba2570cb8ad0f383c9fd1c6874c4d0f5/docs/schema).
+Use [guarded commerce tests](backend/tests/hardening/environment/README.md), [T04/T05 experiments](backend/tests/hardening/experiments/README.md), [plan measurement](backend/tests/hardening/performance/README.md) and [013 checks](backend/tests/hardening/customer/README.md) on distinct fresh fixtures. The [event evidence](docs/database-evidence/T06/) and [restored-copy measurements](https://github.com/sulieman-tantawi/MarketHub/tree/6f0c886fba2570cb8ad0f383c9fd1c6874c4d0f5/docs/database-evidence) cover specific earlier builds. See the [schema and ERD](https://github.com/sulieman-tantawi/MarketHub/tree/6f0c886fba2570cb8ad0f383c9fd1c6874c4d0f5/docs/schema).
 
 Payment is simulated. Final storefront-to-Redis behavior, live replica routing, Vite remediation, shared deployment and final-scale acceptance remain open. Keep the development server local.
-
-Authenticated checkout requires proposed migration 014 after 003. See [014 deployment notes](backend/migrations/proposed/014_checkout_cart_revision.md). Do not apply to shared data without the agreed migration review.

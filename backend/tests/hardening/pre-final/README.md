@@ -1,12 +1,16 @@
 # Pre-final integration lab
 
-Use a dedicated MySQL instance and standalone Redis on unused loopback ports. Start with the [guarded lab bootstrap](../environment/README.md) for synthetic tables, markers and 001–004, then use the DBA steps in [team setup](../team/README.md) for 005–010. For this milestone replace its event fixture with events-fixture.sql. On a clean setup do not install 013 yet. On an upgrade retain its existing validated installation. Never use this fixture DDL to create or replace an existing marketplace events table.
+Use a dedicated MySQL instance and standalone Redis on unused loopback ports. Start with the [guarded lab bootstrap](../environment/README.md) for synthetic tables, markers and 001–004, then use the DBA steps in [team setup](../team/README.md) for 005–010. Skip the team guide's standalone event fixture and defer 014 to this installer. On a fresh synthetic schema load [events-fixture.sql](events-fixture.sql) as the isolated owner and leave 013 to the installer. Never use fixture DDL to create or replace an existing marketplace events table.
 
-Run the isolated owner command from WSL/Linux with a private MySQL option file, generated schema name, marker token and matching server UUID. Invoke a single installer at a time. The option file must target the verified disposable instance.
+Authenticated checkout requires 014 after 003. Complete the [014 preflight](../../../migrations/proposed/014_checkout_cart_revision.md) before either mode. Stop writers, verify backup and ledger, and resolve duplicate revisions or existing untracked objects with the owner before proceeding. Keep historical receipts.
+
+Run the isolated owner command from a WSL/Linux checkout with LF line endings. Use a private MySQL option file, generated schema name, marker token and matching server UUID. Invoke a single installer at a time. The option file must target the verified disposable instance.
 
     bash backend/tests/hardening/pre-final/apply-lab.sh /path/to/private.cnf "$DB_NAME" "$MARKETHUB_LAB_ID" "$MARKETHUB_LAB_SERVER_UUID" clean
 
-Use upgrade in place of clean if 013 is already installed. The installer checks the prior composite references and applies only 011 and 012. It never rewrites history for 013. For new changes it records the exact file hash and incomplete status before starting DDL, refuses a partial or changed migration and skips verified applied entries. The ledger is for the lab only. Never replace a deployment ledger. After a partial migration inspect actual DDL and either repair deliberately with the DBA or recreate the disposable fixture. Do not blindly replay 012. Confirm the job status is DISABLED.
+Use `clean` for 011, 012, 013 and 014. If 013 is already installed, use `upgrade` to verify its composite references and process 011, 012 and 014 without rewriting 013 history. Verify the digest column, unique key order, receipt counts and order links before startup.
+
+For new changes the installer records the exact file hash and incomplete status before starting DDL, refuses a partial or changed migration and skips verified applied entries. The ledger is for the lab only. Never replace a deployment ledger. After a partial migration inspect actual DDL and either repair deliberately with the DBA or recreate the disposable fixture. Do not blindly replay 012. Confirm the job status is DISABLED.
 
 The app uses SELECT on events_partitioned. The focused SQL regression additionally needs SELECT, INSERT and DELETE on events, SELECT and INSERT on events_partitioned, SELECT and DELETE on events_sync_queue, SELECT on events_sync_state and EXECUTE on this schema's sync_partitioned_events procedure. These test grants are not for application deployment. The installer owner, not the test account, verifies scheduler metadata. The market regression uses MARKETHUB_TEST_EVENT_SYNC=1 to insert source rows and check the scoped dashboard and pruning after a manual sync.
 
@@ -27,5 +31,3 @@ Use the independently approved release process with your own migrations ledger. 
 Pinned evidence from 2ccda7e is in docs/database-evidence/T06. The focused events.test.js checks an independent guarded MySQL/Redis fixture via node --env-file=PATH --test backend/tests/hardening/pre-final/events.test.js. It consumes events; use a fresh schema. See the customer demo for browser and SQL examples. Replica browsing remains optional and authoritative reads use primary.
 
 The optional worker and logging middleware were integrated in f9dbabd. See the [root setup](../../../../README.md) for the explicit logging switch and separate worker commands. The launcher does not provision Elasticsearch or Kibana.
-
-Authenticated composition now requires proposed 014 (D01). The guarded apply-lab helper includes 014 after the original migrations. See [014 deployment notes](../../../../backend/migrations/proposed/014_checkout_cart_revision.md).
