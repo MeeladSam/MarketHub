@@ -1,3 +1,4 @@
+import StoreAccessManager from './components/admin/StoreAccessManager.jsx'
 import ProductsPage from './features/product-management/ProductsPage.jsx'
 import InventoryPage from './features/inventory/InventoryPage.jsx'
 import MonitoringPage from './features/monitoring/MonitoringPage.jsx'
@@ -28,6 +29,7 @@ const pages = [
   'products',
   'inventory',
   'monitoring',
+  'store-access',
   ...orderPages
 ]
 
@@ -155,7 +157,7 @@ function MarketHubApp() {
   }
 
   function handleLoginSuccess(loggedInUser) {
-    if (['products', 'inventory', 'analytics', 'monitoring'].includes(page) || orderPages.includes(page) || (page === 'cart' && orderStore())) return
+    if (['products', 'inventory', 'analytics', 'monitoring', 'store-access'].includes(page) || orderPages.includes(page) || (page === 'cart' && orderStore())) return
     if (
       loggedInUser.role === 'admin' &&
       accountManagementEnabled
@@ -216,6 +218,12 @@ function MarketHubApp() {
             token={token} storeId={storeId} />}
         </section>
       )
+    }
+
+    if (page === 'store-access') {
+      return user.role === 'admin'
+        ? <StoreAccessManager key={token} token={token} />
+        : <p role="alert">Access denied.</p>
     }
 
     if (page === 'accounts') {
@@ -309,6 +317,13 @@ function MarketHubApp() {
                 <button type="button" onClick={() => navigate('inventory')}>Inventory</button>
               </>}
               {user.role === 'admin' && <button type="button" onClick={() => navigate('monitoring')}>Monitoring</button>}
+              {user.role === 'admin' && (
+                <button type="button"
+                  className={page === 'store-access' ? 'active' : ''}
+                  onClick={() => navigate('store-access')}>
+                  Store Access
+                </button>
+              )}
               {canManageAccounts && (
                 <button
                   type="button"
@@ -331,7 +346,7 @@ function MarketHubApp() {
         </nav>
       </header>
 
-      <main className={[...orderPages, 'products', 'inventory', 'analytics', 'monitoring'].includes(page) && isAuthenticated ? "app-content app-content--orders" : "app-content"}>
+      <main className={[...orderPages, 'products', 'inventory', 'analytics', 'monitoring', 'store-access'].includes(page) && isAuthenticated ? "app-content app-content--orders" : "app-content"}>
         {isAuthenticated && (
           <p className="welcome-message">
             Signed in as {user.fullName}
