@@ -1,10 +1,21 @@
+import { Link, Routes, Route, Navigate, useLocation, useNavigate } from 'react-router-dom'
+import './styles/catalog.css'
+import MarketLayout from './components/common/MarketLayout.jsx';
+import ScrollToTop from './components/common/ScrollToTop.jsx';
+import HomePage from './pages/HomePage.jsx';
+import StoresPage from './pages/StoresPage.jsx';
+import StorePage from './pages/StorePage.jsx';
+import ProductPage from './pages/ProductPage.jsx';
+
+import NotFoundPage from './pages/NotFoundPage.jsx';
+
 import StoreAccessManager from './components/admin/StoreAccessManager.jsx'
 import ProductsPage from './features/product-management/ProductsPage.jsx'
 import InventoryPage from './features/inventory/InventoryPage.jsx'
 import MonitoringPage from './features/monitoring/MonitoringPage.jsx'
 import AnalyticsPage from './features/analytics/AnalyticsPage.jsx'
 
-import { useState, useEffect, useContext } from 'react'
+import { useState, useContext } from 'react'
 
 import { AuthContext } from './context/auth-context'
 import { AuthProvider } from './context/AuthContext'
@@ -32,13 +43,6 @@ const pages = [
   'store-access',
   ...orderPages
 ]
-
-function getCurrentPage() {
-  const path = window.location.pathname
-    .replace(/^\/+|\/+$/g, '')
-
-  return pages.includes(path) ? path : 'login'
-}
 
 function StoreCart({ token, navigate }) {
   const [input, setInput] = useState(orderStore)
@@ -99,7 +103,7 @@ function StoreCart({ token, navigate }) {
   )
 }
 
-function MarketHubApp() {
+function MarketHubApp({ page }) {
   const {
     user,
     token,
@@ -107,8 +111,8 @@ function MarketHubApp() {
     logout
   } = useContext(AuthContext)
 
-  const [route, setRoute] = useState(() => ({ page: getCurrentPage() }))
-  const { page } = route
+  const go = useNavigate()
+  const { state } = useLocation()
   const [confirmation, setConfirmation] = useState(null)
   const [logoutError, setLogoutError] = useState('')
   const [loggingOut, setLoggingOut] = useState(false)
@@ -121,22 +125,10 @@ function MarketHubApp() {
     accountManagementEnabled &&
     user?.role === 'admin'
 
-  useEffect(() => {
-    function handlePopState() {
-      setRoute({ page: getCurrentPage() })
-    }
-
-    window.addEventListener('popstate', handlePopState)
-
-    return () => {
-      window.removeEventListener('popstate', handlePopState)
-    }
-  }, [])
-
   function navigate(nextPage, search = ['cart', 'profile', 'analytics', 'products', 'inventory', ...orderPages].includes(nextPage) ? orderSearch(orderStore()) : '') {
     const url = '/' + nextPage + search
-    if (window.location.pathname + window.location.search !== url) window.history.pushState({}, '', url)
-    setRoute({ page: nextPage })
+    const keepSelection = !isAuthenticated && ['login', 'register'].includes(nextPage)
+    go(url, { state: keepSelection ? state : null })
   }
 
   async function handleLogout() {
@@ -157,12 +149,20 @@ function MarketHubApp() {
   }
 
   function handleLoginSuccess(loggedInUser) {
+    if (loggedInUser.role === 'customer' && /^\/store\/[\w-]+(?:\/product\/[1-9]\d{0,19})?$/.test(state?.returnTo)) {
+      go(state.returnTo, { replace: true, state: { quantity: state.quantity } })
+      return
+    }
     if (['products', 'inventory', 'analytics', 'monitoring', 'store-access'].includes(page) || orderPages.includes(page) || (page === 'cart' && orderStore())) return
     if (
       loggedInUser.role === 'admin' &&
       accountManagementEnabled
     ) {
       navigate('accounts')
+    } else if (loggedInUser.role === 'admin') {
+      navigate('store-access')
+    } else if (loggedInUser.role === 'merchant') {
+      navigate('products')
     } else {
       navigate('profile')
     }
@@ -260,9 +260,10 @@ function MarketHubApp() {
   return (
     <div className="app-shell">
       <header className="app-header">
-        <h2>MarketHub</h2>
+        <Link to="/" className="market-link"><h2>MarketHub</h2></Link>
 
         <nav aria-label="Main navigation">
+          <button type="button" onClick={() => go('/stores')}>Stores</button>
           {!isAuthenticated ? (
             <>
               <button
@@ -372,7 +373,18 @@ function MarketHubApp() {
 function App() {
   return (
     <AuthProvider>
-      <MarketHubApp />
+      <ScrollToTop />
+      <Routes>
+        {pages.map(page => <Route key={page} path={'/' + page} element={<MarketHubApp page={page} />} />)}
+        <Route path="/admin" element={<Navigate to="/store-access" replace />} />
+        <Route element={<div className="marketplace"><MarketLayout /></div>}>
+          <Route path="/" element={<HomePage />} />
+          <Route path="/stores" element={<StoresPage />} />
+          <Route path="*" element={<NotFoundPage />} />
+        </Route>
+        <Route path="/store/:slug" element={<div className="marketplace"><StorePage /></div>} />
+        <Route path="/store/:slug/product/:productId" element={<div className="marketplace"><ProductPage /></div>} />
+      </Routes>
     </AuthProvider>
   )
 }

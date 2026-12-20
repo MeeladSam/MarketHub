@@ -45,7 +45,7 @@ async function startServer() {
                 if (results.some(r => r.status === 'rejected' || r.value === false)) {
                     process.exitCode = 1;
                 }
-                if (logging) {
+                if (logging || process.env.ELASTICSEARCH_URL) {
                     await require('./config/elasticsearch').close().catch(() => {
                         process.exitCode = 1;
                     });

@@ -34,6 +34,14 @@ function createApp(orderDependencies) {
     if (orderDependencies) {
         app.locals.sessionService = orderDependencies.sessionService;
         app.locals.sessionAccount = orderDependencies.sessionAccount;
+        const catalog = express.Router();
+        catalog.get('/stats', require('./controllers/storeController').getMarketplaceStats);
+        catalog.use('/stores', require('./routes/storeRoutes'));
+        catalog.use('/products', require('./routes/productRoutes'));
+        catalog.use(require('./routes/searchRoutes'));
+        const { notFoundHandler, errorHandler } = require('./middleware/errorHandler');
+        catalog.use(notFoundHandler, errorHandler);
+        app.use('/api/catalog', catalog);
         mountOrderIntegration(app, orderDependencies);
         mountAnalyticsIntegration(app, orderDependencies);
         mountProducts(app, orderDependencies);

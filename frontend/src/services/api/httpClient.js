@@ -1,6 +1,4 @@
-
-const RAW_BASE = import.meta.env.VITE_API_URL ?? import.meta.env.VITE_API_BASE_URL ?? 'http://localhost:5000';
-const BASE_URL = String(RAW_BASE).replace(/\/+$/, '');
+import BASE_URL from '../apiOrigin.js'
 
 export class ApiError extends Error {
   constructor(status, message) {

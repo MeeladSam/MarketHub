@@ -1,4 +1,5 @@
-const baseUrl = import.meta.env?.VITE_API_URL || 'http://localhost:5000'
+import baseUrl from '../../services/apiOrigin.js'
+
 
 export function merchantOrdersApi(devScope, path = '/api/merchant-orders', token) {
   async function call(suffix, { method = 'GET', body, signal } = {}) {

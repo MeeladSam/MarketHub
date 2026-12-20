@@ -1,9 +1,10 @@
+import apiOrigin from '../../services/apiOrigin.js'
 import { useEffect, useState } from 'react';
 import './monitoring.css';
 import DatabaseHealth from './DatabaseHealth';
 
 const API_URL =
-  `${import.meta.env.VITE_API_URL || 'http://localhost:5000'}/api/monitoring/dashboard`;
+  `${apiOrigin}/api/monitoring/dashboard`;
 
 function formatUptime(seconds) {
   const days = Math.floor(seconds / 86400);

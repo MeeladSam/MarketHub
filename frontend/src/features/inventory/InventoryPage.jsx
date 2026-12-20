@@ -1,7 +1,8 @@
+import API from '../../services/apiOrigin.js'
 import { useCallback, useEffect, useRef, useState } from 'react';
 import './inventory.css';
 
-const API = (import.meta.env.VITE_API_URL || 'http://localhost:5000').replace(/\/+$/, '');
+
 
 export default function InventoryPage({ token, storeId }) {
   const [cursors, setCursors] = useState([]);

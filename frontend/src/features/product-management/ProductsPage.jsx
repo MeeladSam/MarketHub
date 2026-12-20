@@ -1,7 +1,8 @@
+import API from '../../services/apiOrigin.js'
 import { useCallback, useEffect, useState } from 'react';
 import './products.css';
 
-const API = (import.meta.env.VITE_API_URL || 'http://localhost:5000').replace(/\/+$/, '');
+
 
 const initialForm = {
   sku: '',

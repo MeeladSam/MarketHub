@@ -1,4 +1,5 @@
-const baseUrl = import.meta.env?.VITE_API_URL || 'http://localhost:5000'
+import baseUrl from '../../services/apiOrigin.js'
+
 
 async function request(url, body, options) {
   const response = await fetch(baseUrl + url, {
