@@ -64,8 +64,8 @@ test('Merchant inventory, checkout, payment analytics and partition scope', asyn
     });
     const id = (await merchant(products, 201, 'POST', item)).data;
     const product = products + '/' + id;
-    const adjust = (quantityChange, status = 200) => merchant(product + '/stock', status, 'POST',
-        { quantityChange, reason: 'Merchant adjustment' });
+    const adjust = (quantityChange, status = 200, key = randomUUID()) => merchant(product + '/stock', status, 'POST',
+        { quantityChange, reason: 'Merchant adjustment' }, key);
     const metadata = { sku: item.sku, title: 'Updated item', category: item.category, price: '5.50', isActive: true };
     async function state() {
         const [[row]] = await sql.execute(`SELECT stock_qty AS units, is_active AS active,
@@ -74,6 +74,22 @@ test('Merchant inventory, checkout, payment analytics and partition scope', asyn
             FROM products p WHERE id=?`, [id]);
         return row;
     }
+    const receipts = async key => {
+        const [[row]] = await sql.execute(
+            'SELECT COUNT(*) AS n FROM inventory_adjustment_requests WHERE request_key=?', [key]);
+        return Number(row.n);
+    };
+    await t.test('Adjustment authorization precedes receipt creation and replay', async () => {
+        const key = randomUUID();
+        const before = await state();
+        const body = { quantityChange: 1, reason: 'Merchant adjustment' };
+        await shop(product + '/stock', 403, 'POST', body, key);
+        await merchant('stores/2/products/' + id + '/stock', 403, 'POST', body, key);
+        await merchant(products + '/201/stock', 404, 'POST', body, key);
+        await adjust(1, 400, 'short');
+        assert.equal(await receipts(key), 0);
+        assert.deepEqual(await state(), before);
+    });
     await t.test('Stock deltas reconcile and invalid changes leave no movement or outbox record', async () => {
         assert.ok((await merchant(products)).data.some(row => row.id === id));
         await shop(products + '/movements', 403);
@@ -86,7 +102,10 @@ test('Merchant inventory, checkout, payment analytics and partition scope', asyn
         assert.ok(movements.some(row => row.product_id === id && row.quantity_change === 3));
         await adjust(-2);
         for (const n of [0, 1.5, '1', true]) await adjust(n, 400);
-        await adjust(-6, 409);
+        const key = randomUUID();
+        const rejected = await adjust(-6, 409, key);
+        assert.equal(rejected.code, 'ADJUSTMENT_REJECTED');
+        assert.equal(await receipts(key), 0);
         await merchant(product, 400, 'PUT', { ...metadata, stockQty: 99 });
         assert.deepEqual(await state(), { units: 5, active: 1, movements: 3, events: 4 });
     });
@@ -103,7 +122,9 @@ test('Merchant inventory, checkout, payment analytics and partition scope', asyn
             };
             return connection;
         };
-        try { await adjust(2, 500); } finally { pool.getConnection = original; }
+        const key = randomUUID();
+        try { await adjust(2, 500, key); } finally { pool.getConnection = original; }
+        assert.equal(await receipts(key), 0);
         assert.deepEqual(await state(), { units: 5, active: 1, movements: 3, events: 4 });
     });
     const add = (status = 200) => shop('cart/1/items', status, 'POST', { productId: id, quantity: 1 });
@@ -170,11 +191,59 @@ test('Merchant inventory, checkout, payment analytics and partition scope', asyn
         const [[payments]] = await sql.query('SELECT COUNT(*) AS n FROM payments WHERE order_id=241');
         assert.equal(payments.n, 2);
     });
+    await t.test('F04: concurrent same-key adjustments execute exactly once', async () => {
+        const before = await state();
+        const key = randomUUID();
+
+        await merchant(product + '/stock', 400, 'POST', {
+            quantityChange: 1, reason: 'Missing key'
+        });
+
+        assert.deepEqual(await state(), before);
+
+        const responses = await Promise.all(
+            Array.from({ length: 8 }, () => adjust(1, 200, key))
+        );
+
+        for (const response of responses) {
+            assert.deepEqual(response.data, responses[0].data);
+        }
+
+        const after = await state();
+
+        assert.equal(after.units, before.units + 1);
+        assert.equal(after.movements, before.movements + 1);
+        assert.equal(after.events, before.events + 1);
+
+        const [[receipt]] = await sql.execute(
+            `SELECT COUNT(*) AS n
+             FROM inventory_adjustment_requests
+             WHERE tenant_id=1 AND store_id=1
+             AND account_id=? AND request_key=?
+             AND response_json IS NOT NULL`,
+            [seller.id, key]
+        );
+
+        assert.equal(Number(receipt.n), 1);
+
+        await adjust(2, 409, key);
+        assert.deepEqual(await state(), after);
+
+        await adjust(1, 200, key);
+        assert.deepEqual(await state(), after);
+
+        await sql.execute("DELETE FROM mh_store_grants WHERE account_id=? AND store_id=1 AND permission='products:write'", [seller.id]);
+        try { await adjust(1, 403, key); } finally { await grant('products:write'); }
+        assert.deepEqual(await state(), after);
+        assert.equal(await receipts(key), 1);
+        console.log('F04: 8 concurrent requests, 1 mutation, 1 receipt, conflict rejected');
+    });
+
     await t.test('Partition selection across a year boundary and tenant-filtered dashboard', async () => {
         const sync = process.env.MARKETHUB_TEST_EVENT_SYNC === '1';
         const target = sync ? 'events' : 'events_partitioned';
-        await sql.query(`INSERT INTO ${target} VALUES (11,1,1,'visit','2025-12-31'),
-            (12,1,1,'visit','2026-01-01'),(13,2,2,'visit','2026-01-01')`);
+        await sql.query(`INSERT INTO ${target} (id,tenant_id,store_id,event_type,occurred_at) VALUES (1011,1,1,'visit','2025-12-31'),
+            (1012,1,1,'visit','2026-01-01'),(1013,2,2,'visit','2026-01-01')`);
         if (sync) await sql.query('CALL sync_partitioned_events()');
         const data = await merchant(dashboard + '?startDate=2025-12-31&endDate=2026-01-01');
         assert.deepEqual(data.data.events, [{ eventType: 'visit', total: 2 }]);

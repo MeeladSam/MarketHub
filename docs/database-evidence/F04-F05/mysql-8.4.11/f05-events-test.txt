@@ -1,0 +1,24 @@
+▶ Installed event queue and checkpoint on the disposable schema
+  [32m✔ Commit-order inversion does not skip a lower ID [90m(53.138071ms)[39m[39m
+  [32m✔ Advisory lock defers work and duplicate rows preserve parity [90m(29.761622ms)[39m[39m
+  [32m✔ Broken source rolls back copied rows and progress [90m(41.669154ms)[39m[39m
+F05 PASS: tenant_id rollback and recovery
+F05 PASS: store_id rollback and recovery
+F05 PASS: customer_id rollback and recovery
+F05 PASS: session_id rollback and recovery
+F05 PASS: event_type rollback and recovery
+F05 PASS: product_id rollback and recovery
+F05 PASS: order_id rollback and recovery
+F05 PASS: device rollback and recovery
+F05 PASS: country_code rollback and recovery
+F05 PASS: properties rollback and recovery
+  [32m✔ F05 rejects mismatched payloads and preserves progress [90m(576.20458ms)[39m[39m
+[32m✔ Installed event queue and checkpoint on the disposable schema [90m(728.810188ms)[39m[39m
+[34mℹ tests 5[39m
+[34mℹ suites 0[39m
+[34mℹ pass 5[39m
+[34mℹ fail 0[39m
+[34mℹ cancelled 0[39m
+[34mℹ skipped 0[39m
+[34mℹ todo 0[39m
+[34mℹ duration_ms 885.576682[39m

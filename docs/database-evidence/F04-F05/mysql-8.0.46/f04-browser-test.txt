@@ -1,0 +1,11 @@
+Selected store 1
+Selected store 1
+PASS: Pending request retained in sessionStorage
+PASS: Double submission sends one POST
+PASS: Lost response occurs after committed adjustment
+PASS: Pending adjustment dialog restored automatically
+PASS: Pending adjustment survives page refresh
+PASS: Refresh retry uses original key without duplicate mutation
+HTTP ERROR: 409 /api/stores/1/products/205/stock
+PASS: Definitive rejection permits corrected request with new key
+ALL 5 F04 BROWSER CHECKS PASSED

@@ -8,23 +8,29 @@ schema, restricted account and matching SQL and Redis markers with ../environmen
 Use an empty process environment for service settings before loading the private file.
 Never point these tests at staging. The suites insert data and deliberately inject failures.
 
-On a fresh synthetic fixture apply 001 and 002 then proposed 003 through 010 in numeric
-order as the isolated owner, followed by 014 for authenticated checkout. Keep two historical payment attempts for order 241.
-006 defines account links and grants, 007 extends analytics access, 008 indexes products,
-009 changes account generation and installs a trigger, 010 extends product permissions.
-Check the trigger is present before enabling authentication. These remain proposals.
-Give the application DML on the fixture tables only, including the four mh_ identity tables.
-Use MARKETHUB_TEST_REDIS_URL with the guarded isolated DB 13. For market.test.js grant
-SELECT and INSERT on this small equivalent of the optional yearly event copy:
+On a fresh synthetic fixture apply 001 and 002 then proposed
+003 through 010 in numeric order as the isolated owner.
+Keep two historical payment attempts for order 241.
 
-    CREATE TABLE events_partitioned (
-      id BIGINT, tenant_id INT, store_id INT, event_type VARCHAR(40), occurred_at DATETIME,
-      PRIMARY KEY(id,occurred_at), KEY idx_scope(tenant_id,store_id,occurred_at,event_type)
-    ) PARTITION BY RANGE COLUMNS(occurred_at) (
-      PARTITION p2024 VALUES LESS THAN ('2025-01-01'),
-      PARTITION p2025 VALUES LESS THAN ('2026-01-01'),
-      PARTITION p2026 VALUES LESS THAN ('2027-01-01'),
-      PARTITION p_future VALUES LESS THAN (MAXVALUE));
+Install ../pre-final/events-fixture.sql and use
+../pre-final/apply-lab.sh in clean mode to apply 011-016.
+Keep the event scheduler disabled.
+
+Give the application restricted DML on the fixture tables,
+including the four mh_ identity tables and
+SELECT, INSERT, UPDATE on inventory_adjustment_requests.
+
+For the event regression grant SELECT, INSERT, DELETE on events;
+SELECT, INSERT, UPDATE, DELETE on events_partitioned;
+SELECT, DELETE on events_sync_queue; SELECT on events_sync_state;
+and EXECUTE on sync_partitioned_events.
+
+These additional event mutation grants are for disposable
+regression fixtures, not production application accounts.
+
+Use MARKETHUB_TEST_REDIS_URL with the guarded isolated DB 13.
+Set MARKETHUB_TEST_EVENT_SYNC=1 for the event synchronization
+checks.
 
 For the positive collector test set MONITOR_DB_ENABLED=true and MONITOR_DB_HOST,
 MONITOR_DB_PORT, MONITOR_DB_SCHEMA to the same verified instance. Use a separate
@@ -45,10 +51,9 @@ CHROME_EXECUTABLE, the frontend dependencies and a separate schema.
 ## Store Access and Merchant Orders
 
 For the combined HTTP test, follow the [full lab setup](../../../../README.md#prepare-one-database)
-through 014 on a fresh synthetic schema with the checkout and payment seeds. Use the
+through 016 on a fresh synthetic schema with the checkout and payment seeds. Use the
 [pre-final installer](../pre-final/README.md) in `clean` mode with an LF checkout,
-the pre-final event fixture and the event job disabled. Skip the standalone event
-table above. Do not pre-load merchant orders, accounts, access rows or grants.
+the pre-final event fixture and the event job disabled. Do not pre-load merchant orders, accounts, access rows or grants.
 Give the restricted lab account the fixture DML described above. Use a private
 environment file with the loopback connection, lab identity, matching Redis DB 13
 sentinel, `MARKETHUB_TEST_REDIS_URL` and a disposable JWT secret. From the repository
@@ -102,3 +107,26 @@ Subtract counters by schema and digest, recalculate means and remove instrumenta
 setup and direct test assertions. Validate against route traces including prepared calls.
 Never feed captured SQL blindly into EXPLAIN ANALYZE. Reconstruct and review SELECTs
 without locks or side effects. Use static EXPLAIN for writes.
+
+
+## F04 browser regression
+
+Use a guarded disposable lab with migrations 001-016,
+frontend dependencies, and an external Playwright installation.
+
+Set MARKETHUB_BROWSER_PACKAGE to the playwright-core directory.
+Install its compatible Chromium or set CHROME_EXECUTABLE.
+
+Set MARKETHUB_BROWSER_EVIDENCE to a private evidence directory.
+
+    node backend/tests/hardening/bana/f04-inventory-browser.cjs
+
+The test uses unique synthetic merchant and product fixtures.
+It intentionally simulates a lost HTTP response after commit.
+It checks same-tab refresh, idempotent replay and definitive
+business rejection against actual database state.
+
+Expected final output: ALL 5 F04 BROWSER CHECKS PASSED.
+
+See docs/database-evidence/F04-F05/README.md for results
+and deployment limitations.

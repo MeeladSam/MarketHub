@@ -1,4 +1,4 @@
-# MarketHub | Storefront integration candidate
+# MarketHub | Release candidate
 
 MarketHub is a multi-tenant marketplace for the Advanced Database Systems project. This integration candidate connects Lujain’s storefront and Elasticsearch search to Store Access and authenticated commerce. Full-copy acceptance is pending.
 
@@ -22,11 +22,17 @@ npm --prefix frontend ci
 Use a dedicated disposable lab for the fixture steps below. For an independently approved clone, compare existing objects against the migration ledger first. A schema export can already contain migrated objects. Never run fixture scripts against an existing marketplace.
 
 1. Follow the [isolated bootstrap](backend/tests/hardening/environment/README.md) through marker, synthetic schema, checkout and payment seeds, 001 inventory, 002 outbox, 003 checkout requests and 004 payments. Stop before test workloads. Use separate admin and restricted application accounts.
-2. Follow [team setup](backend/tests/hardening/team/README.md) for **005–010 only** (merchant order index, identity, analytics grant, product index, session generation and product permissions). Skip the standalone team event fixture and let the pre-final installer handle 014. Files from 003 onward are under [proposed](backend/migrations/proposed/).
+2. Follow [team setup](backend/tests/hardening/team/README.md) for **005–010 only** (merchant order index, identity, analytics grant, product index, session generation and product permissions). Use the guarded installer for 011–016. Files from 003 onward are under [proposed](backend/migrations/proposed/).
 3. Before running the installer, follow the [014 checkout preflight](backend/migrations/proposed/014_checkout_cart_revision.md). Confirm 003 is installed, stop checkout writers, verify the backup and ledger, and check for duplicate revisions within each tenant, store and customer. Stop for owner review on duplicates or schema drift. Never delete receipts to force success.
-4. Follow the [pre-final lab guide](backend/tests/hardening/pre-final/README.md). On the fresh lab load its events fixture, then run the installer once in `clean` mode for 011 covering index, 012 event synchronization, 013 customer scope and 014 checkout revision uniqueness. For a lab with 013 already installed, `upgrade` verifies its composite references and processes 011, 012 and 014. Keep the event job disabled. Authenticated startup requires 014. Verify the generated digest column, unique key order, receipt counts and order links before startup.
+4. Follow the [pre-final lab guide](backend/tests/hardening/pre-final/README.md). On the fresh lab load its events fixture, then run the installer once in `clean` mode for 011 covering index, 012 event synchronization, 013 customer scope, 014 checkout revision uniqueness, 015 inventory adjustment receipts and 016 full event payload comparison. For a verified 014 lab ledger, use `from-014`. Keep the event job and scheduler disabled. Authenticated startup checks 014 and 015. Grant the API SELECT, INSERT and UPDATE on inventory_adjustment_requests. The installer owner must verify 016 separately. Verify the generated digest column, unique key order, receipt counts and order links before startup.
 5. Verify constraints and grants, active store, approved enrollment pairs and any merchant/admin accounts. See [customer policy](backend/tests/hardening/customer/README.md). Use the generated lab marker and Redis namespace for guarded runs. For a manual fixture shopper enable store 1 in mh_store_access on a fresh isolated fixture only. Do not pre-enable it for automated provisioning tests.
 6. Never use the lab installer on shared data. For shared rollout require owner review, verified backup and restore plan, DDL checksums, orphan and duplicate checks, capacity and lock review, event parity under a writer pause, definer and grant checks, and postflight verification. Stop on partial DDL. Never replay triggers blindly or activate scheduling by default.
+
+### Inventory and events
+
+POST `/api/stores/:storeId/products/:productId/stock` requires a merchant with products:write and an Idempotency-Key of 16–128 letters, digits or `._~-`. Use one random UUID per intended adjustment. Retain the original key and payload on uncertain outcomes. A reused key with a changed delta, product or trimmed reason returns 409. Reauthenticate in the same tab to recover a pending adjustment. Do not issue a fresh key after losing a response. The checkout stock path is separate.
+
+See [the deployment runbook](docs/release/015-016.md) for operator checks, queue reconciliation, rollback and privilege separation. Release readiness requires both the API readiness probe and the DBA postflight.
 
 ### Configure and start
 

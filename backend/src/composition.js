@@ -20,6 +20,32 @@ const replica = require('./config/replica');
 
 const administratorRoles = ['admin'];
 
+// Check the API's receipt contract without mutating stock or granting routine access.
+async function checkAdjustmentSchema() {
+    const [[schema]] = await pool.query({
+        timeout: 1500,
+        sql: `SELECT COUNT(*) AS valid_columns,
+                (SELECT GROUP_CONCAT(column_name ORDER BY seq_in_index)
+                 FROM information_schema.statistics
+                 WHERE table_schema=DATABASE() AND table_name='inventory_adjustment_requests'
+                   AND index_name='PRIMARY' AND sub_part IS NULL) AS pk
+            FROM information_schema.columns c
+            JOIN information_schema.tables t USING (table_schema, table_name)
+            WHERE c.table_schema=DATABASE() AND c.table_name='inventory_adjustment_requests'
+              AND t.engine='InnoDB' AND FIND_IN_SET('select', c.privileges)
+              AND (c.column_name='response_json' OR FIND_IN_SET('insert', c.privileges))
+              AND (c.column_name NOT IN ('request_key','response_json') OR FIND_IN_SET('update', c.privileges))
+              AND ((c.column_name IN ('tenant_id','store_id') AND c.column_type='int unsigned')
+                OR (c.column_name='account_id' AND c.column_type='bigint unsigned')
+                OR (c.column_name='request_key' AND c.column_type='varchar(128)' AND c.collation_name='ascii_bin')
+                OR (c.column_name='request_hash' AND c.column_type='char(64)' AND c.collation_name='ascii_bin')
+                OR (c.column_name='response_json' AND c.data_type='json' AND c.is_nullable='YES'))`
+    });
+    if (Number(schema.valid_columns) !== 6 || schema.pk !== 'tenant_id,store_id,account_id,request_key') {
+        throw new Error('Inventory adjustments require migration 015 and receipt privileges');
+    }
+}
+
 async function composeApplication() {
     if (process.env.MARKETHUB_IDENTITY_SCHEMA !== 'proposed-v1' ||
         process.env.CHECKOUT_IDEMPOTENCY_ENABLED !== 'true' ||
@@ -30,6 +56,7 @@ async function composeApplication() {
     const redis = createRedisClient(process.env.REDIS_URL, { allowReconnect: true });
     const ready = () => Promise.all([
         pool.query({ sql: 'SELECT 1 FROM mh_accounts LIMIT 0', timeout: 1500 }),
+        checkAdjustmentSchema(),
         redis.ping()
     ]);
     async function close() {

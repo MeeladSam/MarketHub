@@ -1,10 +1,42 @@
 import API from '../../services/apiOrigin.js'
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useContext, useEffect, useRef, useState } from 'react';
 import './inventory.css';
+import { AuthContext } from '../../context/auth-context';
 
+export default function InventoryPage(props) {
+  const { user } = useContext(AuthContext);
+  const accountId = String(user?.id ?? '');
 
+  if (!/^[1-9][0-9]*$/.test(accountId)) {
+    return <p role="alert">Account identity unavailable.</p>;
+  }
 
-export default function InventoryPage({ token, storeId }) {
+  const storageKey = JSON.stringify([
+    'markethub:inventory-adjustment:v1',
+    API, accountId, String(props.storeId)
+  ]);
+
+  return <InventorySession
+    key={storageKey}
+    {...props}
+    storageKey={storageKey}
+  />;
+}
+
+function InventorySession({ token, storeId, storageKey }) {
+  const [restored] = useState(() => {
+    try {
+      return {
+        request: JSON.parse(sessionStorage.getItem(storageKey)),
+        error: ''
+      };
+    } catch {
+      return {
+        request: null,
+        error: 'Pending adjustment storage is unavailable.'
+      };
+    }
+  });
   const [cursors, setCursors] = useState([]);
   const before = cursors.at(-1);
   const api = API + '/api/stores/' + storeId + '/products';
@@ -18,16 +50,23 @@ export default function InventoryPage({ token, storeId }) {
   const [success, setSuccess] = useState('');
   const [search, setSearch] = useState('');
   const [filter, setFilter] = useState('all');
-  const [selectedProduct, setSelectedProduct] = useState(null);
-  const [quantityChange, setQuantityChange] = useState('');
-  const [reason, setReason] = useState('');
+  const [selectedProduct, setSelectedProduct] =
+    useState(restored.request?.product ?? null);
+  const [quantityChange, setQuantityChange] =
+    useState(restored.request?.quantityChange ?? '');
+  const [reason, setReason] =
+    useState(restored.request?.reason ?? '');
   const [saving, setSaving] = useState(false);
   const dialogRef = useRef(null);
+  const adjustmentRequest = useRef(restored.request);
+  const [adjustmentPending, setAdjustmentPending] =
+    useState(Boolean(restored.request));
+  const adjustmentInFlight = useRef(false);
 
   useEffect(() => {
     const dialog = dialogRef.current;
 
-    if (!selectedProduct || !dialog) return;
+    if (loading || !selectedProduct || !dialog) return;
 
     if (!dialog.open) dialog.showModal();
 
@@ -38,7 +77,7 @@ export default function InventoryPage({ token, storeId }) {
       document.body.style.overflow = previousOverflow;
       if (dialog.open) dialog.close();
     };
-  }, [selectedProduct]);
+  }, [selectedProduct, loading]);
 
   const loadData = useCallback(async (signal) => {
     const [inventoryResponse, summaryResponse, movementsResponse] = await Promise.all([
@@ -86,7 +125,59 @@ export default function InventoryPage({ token, storeId }) {
 
   async function handleAdjustment(event) {
     event.preventDefault();
-    if (saving || !selectedProduct) return;
+    if (adjustmentInFlight.current || !selectedProduct) return;
+
+    const delta = Number(quantityChange);
+
+    if (!Number.isSafeInteger(delta) ||
+        delta === 0 ||
+        Math.abs(delta) > 2147483647 ||
+        !reason.trim() ||
+        reason.trim().length > 255) {
+      setError('Enter a valid non-zero quantity and movement reason.');
+      return;
+    }
+
+    const payload = JSON.stringify({
+      quantityChange: Number(quantityChange),
+      reason: reason.trim()
+    });
+
+    const fingerprint = JSON.stringify([
+      storeId, selectedProduct.id, payload
+    ]);
+
+    if (adjustmentRequest.current &&
+        adjustmentRequest.current.fingerprint !== fingerprint) {
+      setError('Retry the original adjustment before changing its details.');
+      return;
+    }
+
+    if (!adjustmentRequest.current) {
+      const request = {
+        fingerprint,
+        key: crypto.randomUUID(),
+        product: {
+          id: selectedProduct.id,
+          title: selectedProduct.title,
+          stock_qty: selectedProduct.stock_qty
+        },
+        quantityChange,
+        reason: reason.trim()
+      };
+
+      try {
+        sessionStorage.setItem(storageKey, JSON.stringify(request));
+      } catch {
+        setError('Cannot safely save the adjustment. No request was sent.');
+        return;
+      }
+
+      adjustmentRequest.current = request;
+      setAdjustmentPending(true);
+    }
+
+    adjustmentInFlight.current = true;
 
     setSaving(true);
     setError('');
@@ -95,18 +186,34 @@ export default function InventoryPage({ token, storeId }) {
     try {
       const response = await fetch(api + '/' + selectedProduct.id + '/stock', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', Authorization: authorization },
-        body: JSON.stringify({
-          quantityChange: Number(quantityChange),
-          reason
-        })
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: authorization,
+          'Idempotency-Key': adjustmentRequest.current.key
+        },
+        body: payload
       });
 
       const result = await response.json();
 
       if (!response.ok || !result.success) {
-        throw new Error(result.message || 'Failed to adjust stock');
+        if ([400, 404, 409].includes(response.status) &&
+            result.code === 'ADJUSTMENT_REJECTED') {
+          sessionStorage.removeItem(storageKey);
+          adjustmentRequest.current = null;
+          setAdjustmentPending(false);
+          throw new Error(result.message || 'Adjustment rejected');
+        }
+
+        throw new Error(
+          (result.message || 'Failed to adjust stock') +
+          '. The original request is retained for safe retry.'
+        );
       }
+
+      sessionStorage.removeItem(storageKey);
+      adjustmentRequest.current = null;
+      setAdjustmentPending(false);
 
       setSelectedProduct(null);
       setQuantityChange('');
@@ -124,6 +231,7 @@ export default function InventoryPage({ token, storeId }) {
     } catch (err) {
       setError(err.message);
     } finally {
+      adjustmentInFlight.current = false;
       setSaving(false);
     }
   }
@@ -150,6 +258,15 @@ export default function InventoryPage({ token, storeId }) {
     <main className="inventory-page">
       <h1>Inventory Management</h1>
       <p>Monitor stock levels and track inventory changes.</p>
+
+      {restored.error && <p role="alert">{restored.error}</p>}
+
+      {adjustmentPending && (
+        <p role="status">
+          A pending adjustment is retained for this account and store.
+          Retry the original request to avoid duplicate stock changes.
+        </p>
+      )}
 
       {error && !selectedProduct && <p role="alert" className="inventory-error">{error}</p>}
       {success && <p role="status" className="inventory-success">{success}</p>}
@@ -211,7 +328,7 @@ export default function InventoryPage({ token, storeId }) {
                   <td>{product.stock_qty}</td>
                   <td>{status}</td>
                   <td>
-                    <button disabled={!product.is_active} onClick={() => {
+                    <button disabled={!product.is_active || saving || adjustmentPending || Boolean(restored.error)} onClick={() => {
                       setError('');
                       setSuccess('');
                       setSelectedProduct(product);
@@ -237,7 +354,7 @@ export default function InventoryPage({ token, storeId }) {
           aria-labelledby="adjust-stock-title"
           onCancel={event => {
             event.preventDefault();
-            if (!saving) {
+            if (!saving && !adjustmentRequest.current) {
               setSelectedProduct(null);
               setError('');
             }
@@ -246,13 +363,17 @@ export default function InventoryPage({ token, storeId }) {
         <form className="inventory-form" onSubmit={handleAdjustment}>
           <h2 id="adjust-stock-title">Adjust Stock</h2>
           <strong>{selectedProduct.title}</strong>
-          <p>Current quantity: {selectedProduct.stock_qty}</p>
+          <p>
+            {adjustmentPending ? 'Quantity before original request: ' : 'Current quantity: '}
+            {selectedProduct.stock_qty}
+          </p>
 
           <label>
             Quantity Change
             <input
               type="number"
               value={quantityChange}
+              disabled={saving || adjustmentPending}
               onChange={event => setQuantityChange(event.target.value)}
               placeholder="Example: 10 or -5"
               min="-2147483647"
@@ -266,6 +387,7 @@ export default function InventoryPage({ token, storeId }) {
             Reason
             <input
               value={reason}
+              disabled={saving || adjustmentPending}
               onChange={event => setReason(event.target.value)}
               maxLength={255}
               placeholder="Example: New shipment"
@@ -279,11 +401,11 @@ export default function InventoryPage({ token, storeId }) {
 
           <div className="inventory-form-actions">
             <button type="submit" disabled={saving}>
-              {saving ? 'Saving...' : 'Save Adjustment'}
+              {saving ? 'Saving...' : adjustmentPending ? 'Retry Adjustment' : 'Save Adjustment'}
             </button>
             <button
               type="button"
-              disabled={saving}
+              disabled={saving || adjustmentPending}
               onClick={() => {
                 setSelectedProduct(null);
                 setError('');
