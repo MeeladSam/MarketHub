@@ -18,9 +18,9 @@ test "$(mysql_lab -e 'SELECT @@foreign_key_checks')" = 1
 mysql_lab -e "CREATE TABLE IF NOT EXISTS lab_operations_history (
   version CHAR(3) PRIMARY KEY, checksum CHAR(64) NOT NULL, applied BOOLEAN NOT NULL DEFAULT FALSE
 )"
-steps=(011 012 013 014)
+steps=(011 012 013 014 015 016)
 if [[ $mode = upgrade ]]; then
-    steps=(011 012 014)
+    steps=(011 012 014 015 016)
     # 013 was applied by the previous release. Verify the actual relationships.
     test "$(mysql_lab -e "SELECT COUNT(*) FROM information_schema.key_column_usage
       WHERE table_schema=DATABASE() AND referenced_table_schema=DATABASE()

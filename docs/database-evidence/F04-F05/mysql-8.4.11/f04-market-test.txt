@@ -1,0 +1,19 @@
+▶ Merchant inventory, checkout, payment analytics and partition scope
+  ✔ Deny customer, missing write grant, foreign store, tenant and product (62.13161ms)
+  ✔ Stock deltas reconcile and invalid changes leave no movement or outbox record (90.006433ms)
+  ✔ Failure after movement insert rolls back product, movement and trigger effects (13.201236ms)
+  ✔ Price and currency invalidate old quotes, checkout and stock adjustment serialize (96.170775ms)
+  ✔ Archive blocks new carts and saved quotes while history and keys survive (67.686681ms)
+  ✔ Captured COD reconciles to independent SQL across historical attempts and currencies (113.408635ms)
+F04: 8 concurrent requests, 1 mutation, 1 receipt, conflict rejected
+  ✔ F04: concurrent same-key adjustments execute exactly once (72.892399ms)
+  ✔ Partition selection across a year boundary and tenant-filtered dashboard (22.476211ms)
+✔ Merchant inventory, checkout, payment analytics and partition scope (1604.900434ms)
+ℹ tests 9
+ℹ suites 0
+ℹ pass 9
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 1772.536346

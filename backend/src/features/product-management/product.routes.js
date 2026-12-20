@@ -3,7 +3,7 @@ const { createAuthorization } = require('../../middleware/authorization.middlewa
 const { createTenantMiddleware } = require('../../middleware/tenant.middleware');
 const pool = require('../../config/database');
 const { runTransaction } = require('../../config/run-transaction');
-const { mutateStock } = require('../inventory/stock-mutation');
+const { adjustStock } = require('../inventory/stock-adjustment');
 const service = require('./product.service');
 const repository = require('./product.repository');
 
@@ -29,12 +29,16 @@ function mountProducts(app, { userRepository, tenantService }) {
                 if (id !== undefined && (!/^[1-9]\d*$/.test(id) || !Number.isSafeInteger(Number(id)))) {
                     return res.status(400).json({ message: 'Invalid product ID' });
                 }
-                const data = await operation(scope, Number(id), req.body || {}, req.query);
+                const data = await operation(scope, Number(id), req.body || {}, req.query, req);
                 return res.status(status).json({ success: true, data });
             } catch (error) {
                 const known = [400, 403, 404, 409].includes(error.statusCode);
                 return res.status(known ? error.statusCode : 500).json({
-                    success: false, message: known ? error.message : 'Product request failed'
+                    success: false,
+                    message: known ? error.message : 'Product request failed',
+                    ...(known && error.adjustmentCode
+                        ? { code: error.adjustmentCode }
+                        : {})
                 });
             }
         }];
@@ -54,10 +58,10 @@ function mountProducts(app, { userRepository, tenantService }) {
     }));
     app.delete(products + '/:productId', ...endpoint('products:write', ({ tenantId, storeId }, id) =>
         service.deleteProduct(id, tenantId, storeId)));
-    app.post(products + '/:productId/stock', ...endpoint('products:write', (scope, productId, input) =>
-        runTransaction(() => pool.getConnection(), connection => mutateStock(connection, {
-            ...scope, productId, quantityChange: input.quantityChange, reason: input.reason, requireActive: true
-        }))));
+    app.post(products + '/:productId/stock', ...endpoint('products:write', (scope, productId, input, query, req) =>
+        runTransaction(() => pool.getConnection(), connection => adjustStock(connection, {
+            ...scope, productId, quantityChange: input.quantityChange, reason: input.reason
+        }, req.account.id, req.get('Idempotency-Key')))));
 }
 
 module.exports = { mountProducts };

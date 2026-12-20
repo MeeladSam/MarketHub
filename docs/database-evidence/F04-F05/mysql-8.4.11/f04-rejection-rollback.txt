@@ -1,0 +1,7 @@
+MySQL: 8.4.11
+PASS: Definitive rejection code
+PASS: Rejection leaves no stock change or receipt
+PASS: Same key replays exactly once
+PASS: Key conflict is not definitive rejection
+PASS: Transaction rollback restores original state
+ALL 5 FOCUSED CHECKS PASSED
