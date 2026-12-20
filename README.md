@@ -1,6 +1,6 @@
-# MarketHub | Pre-final integration
+# MarketHub | Storefront integration candidate
 
-MarketHub is a multi-tenant marketplace for the Advanced Database Systems project. **Pre-final** until Lujain’s storefront, real search, store access and their cart handoff are integrated and the combined build passes full-copy acceptance.
+MarketHub is a multi-tenant marketplace for the Advanced Database Systems project. This integration candidate connects Lujain’s storefront and Elasticsearch search to Store Access and authenticated commerce. Full-copy acceptance is pending.
 
 ## Request and data flow
 
@@ -10,7 +10,7 @@ Checkout checks the accepted quote against locked products in ascending ID order
 
 ## Local setup
 
-Use Node 24 and npm, MySQL 8 with InnoDB and utf8mb4 (labs used 8.0.46 and 8.4.13), standalone Redis 7 and dedicated loopback services. Optional search and logging use Elasticsearch and Kibana 8.15.0. Use a clean shell without inherited service variables. From repository root in PowerShell, install both locked dependency trees.
+Use Node 24 and npm, MySQL 8 with InnoDB and utf8mb4 (labs used 8.0.46 and 8.4.13), standalone Redis 7 and dedicated loopback services. Storefront search uses Elasticsearch 8.15.0. Optional logging uses Elasticsearch and Kibana. Use a clean shell without inherited service variables. From repository root in PowerShell, install both locked dependency trees.
 
 ~~~powershell
 npm --prefix backend ci
@@ -62,7 +62,13 @@ Invoke-RestMethod http://127.0.0.1:5000/api/ready
 
 Health checks the process. Readiness probes MySQL identity access and Redis. GET /api/monitoring/dashboard requires an authenticated active admin. Configure separate MONITOR_DB_* access for database metrics. Optional replica browsing needs topology and lag checks. Keep identity, checkout and other authoritative operations on primary.
 
-## Optional indexing and logs
+## Marketplace and search
+
+Use one browser API origin in `VITE_API_URL` (scheme, host and port only). Configure the actual browser origin in `FRONTEND_ORIGIN`. Serve the SPA entry point for direct visits to store, product and account URLs. The directory searches stores. Open a store to search its products. Search needs an explicitly configured Elasticsearch endpoint, an initialized product index and a running synchronization worker. Request logging is optional.
+
+Public reads use `/api/catalog`, including `GET /api/catalog/stores/:storeId/products` for a page and its `/search` suffix for hits and facets. Product management remains under `/api/stores/:storeId/products` with merchant grants. Only active stores with enabled Store Access rows appear. Buyers sign in, return to their product and confirm Add. The backend owns cart state, provisioning, stock checks and checkout totals. Product IDs outside the safe integer range are browse-only.
+
+### Product indexing and optional logs
 
 On a private local cluster set ELASTICSEARCH_URL to http://127.0.0.1:9200 and ELASTICSEARCH_PRODUCT_INDEX to a fresh lowercase lab index in backend/.env. Set MARKETHUB_ELASTIC_LOGGING=true and restart the API for request logs. These optional keys are additional to the template. The client assumes a compatible local endpoint. Keep unauthenticated services isolated. External use requires a security review and authenticated transport.
 
@@ -82,7 +88,8 @@ After installing the locked backend dependencies, run `npm test` inside `backend
 
 ~~~powershell
 # From repository root, no service fixtures required
-node --test frontend/tests/customer-fields.test.js
+node --test 'frontend/tests/*.test.js'
+node --test backend/src/tests/unit.test.js
 npm --prefix backend test
 npm --prefix frontend run lint
 npm --prefix frontend run build
@@ -90,4 +97,4 @@ npm --prefix frontend run build
 
 Use [guarded commerce tests](backend/tests/hardening/environment/README.md), [T04/T05 experiments](backend/tests/hardening/experiments/README.md), [plan measurement](backend/tests/hardening/performance/README.md) and [013 checks](backend/tests/hardening/customer/README.md) on distinct fresh fixtures. The [event evidence](docs/database-evidence/T06/) and [restored-copy measurements](https://github.com/sulieman-tantawi/MarketHub/tree/6f0c886fba2570cb8ad0f383c9fd1c6874c4d0f5/docs/database-evidence) cover specific earlier builds. See the [schema and ERD](https://github.com/sulieman-tantawi/MarketHub/tree/6f0c886fba2570cb8ad0f383c9fd1c6874c4d0f5/docs/schema).
 
-Payment is simulated. Final storefront-to-Redis behavior, live replica routing, Vite remediation, shared deployment and final-scale acceptance remain open. Keep the development server local.
+See [the guarded catalog fixture](backend/tests/hardening/team/catalog.md) for live contract checks. Payment is simulated. Live replica routing, shared deployment and final-scale acceptance remain open. Keep the development server local.
