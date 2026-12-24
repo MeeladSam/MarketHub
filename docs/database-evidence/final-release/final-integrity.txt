@@ -1,0 +1,133 @@
+Unprocessed outbox rows: 35
+Unprocessed outbox rows: 33
+Unprocessed outbox rows: 31
+Unprocessed outbox rows: 29
+Unprocessed outbox rows: 27
+Unprocessed outbox rows: 25
+Unprocessed outbox rows: 23
+Unprocessed outbox rows: 21
+Unprocessed outbox rows: 19
+Unprocessed outbox rows: 17
+Unprocessed outbox rows: 15
+Unprocessed outbox rows: 13
+Unprocessed outbox rows: 11
+Unprocessed outbox rows: 9
+Unprocessed outbox rows: 7
+Unprocessed outbox rows: 5
+Unprocessed outbox rows: 3
+Unprocessed outbox rows: 1
+Unprocessed outbox rows: 0
+PASS: Outbox fully processed
+PASS: MySQL and Elasticsearch product match
+Final stock: 577
+PASS: 71 unique completed checkout receipts
+PASS: No orphan checkout receipts
+PASS: All receipt orders contain items
+PASS: All receipt orders contain payments
+===== FINAL OUTBOX STATUS =====
+┌─────────┬─────────────┬───────┐
+│ (index) │ status      │ total │
+├─────────┼─────────────┼───────┤
+│ 0       │ 'processed' │ 75    │
+└─────────┴─────────────┴───────┘
+===== CHECKOUT TABLE DEFINITIONS =====
+CREATE TABLE `checkout_requests` (
+  `tenant_id` int unsigned NOT NULL,
+  `store_id` int unsigned NOT NULL,
+  `customer_id` bigint unsigned NOT NULL,
+  `request_key` varchar(128) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  `request_hash` char(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  `order_id` bigint unsigned DEFAULT NULL,
+  `response_json` json DEFAULT NULL,
+  `created_at` datetime(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
+  `cart_revision_digest` binary(32) GENERATED ALWAYS AS ((case when (json_type(json_extract(`response_json`,_utf8mb4'$.cartRevision')) = _utf8mb4'STRING') then unhex(sha2(json_unquote(json_extract(`response_json`,_utf8mb4'$.cartRevision')),256)) else NULL end)) STORED,
+  PRIMARY KEY (`tenant_id`,`store_id`,`customer_id`,`request_key`),
+  UNIQUE KEY `uq_checkout_cart_revision` (`tenant_id`,`store_id`,`customer_id`,`cart_revision_digest`),
+  KEY `fk_checkout_request_order` (`order_id`),
+  CONSTRAINT `fk_checkout_request_order` FOREIGN KEY (`order_id`) REFERENCES `orders` (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci
+CREATE TABLE `orders` (
+  `id` bigint unsigned NOT NULL AUTO_INCREMENT,
+  `tenant_id` int unsigned NOT NULL,
+  `store_id` int unsigned NOT NULL,
+  `customer_id` bigint unsigned NOT NULL,
+  `order_number` varchar(24) NOT NULL,
+  `status` enum('pending','paid','fulfilled','shipped','delivered','cancelled','refunded','confirmed','processing') NOT NULL,
+  `channel` enum('web','mobile','pos','api') NOT NULL,
+  `currency` char(3) NOT NULL,
+  `subtotal` decimal(12,2) NOT NULL,
+  `shipping_fee` decimal(10,2) NOT NULL DEFAULT '0.00',
+  `discount` decimal(10,2) NOT NULL DEFAULT '0.00',
+  `total` decimal(12,2) NOT NULL,
+  `item_count` smallint unsigned NOT NULL,
+  `shipping_city` varchar(80) DEFAULT NULL,
+  `shipping_country` char(2) NOT NULL,
+  `created_at` datetime NOT NULL,
+  `updated_at` datetime NOT NULL,
+  PRIMARY KEY (`id`),
+  KEY `fk_orders_store` (`store_id`),
+  KEY `fk_orders_customer` (`customer_id`),
+  KEY `idx_orders_merchant_recent` (`tenant_id`,`store_id`,`created_at`,`id`),
+  CONSTRAINT `fk_orders_customer` FOREIGN KEY (`customer_id`) REFERENCES `customers` (`id`),
+  CONSTRAINT `fk_orders_store` FOREIGN KEY (`store_id`) REFERENCES `stores` (`id`)
+) ENGINE=InnoDB AUTO_INCREMENT=6000072 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci
+CREATE TABLE `order_items` (
+  `id` bigint unsigned NOT NULL AUTO_INCREMENT,
+  `tenant_id` int unsigned NOT NULL,
+  `order_id` bigint unsigned NOT NULL,
+  `product_id` bigint unsigned NOT NULL,
+  `quantity` smallint unsigned NOT NULL,
+  `unit_price` decimal(10,2) NOT NULL,
+  `line_total` decimal(12,2) NOT NULL,
+  PRIMARY KEY (`id`),
+  KEY `fk_items_order` (`order_id`),
+  KEY `fk_items_product` (`product_id`),
+  CONSTRAINT `fk_items_order` FOREIGN KEY (`order_id`) REFERENCES `orders` (`id`),
+  CONSTRAINT `fk_items_product` FOREIGN KEY (`product_id`) REFERENCES `products` (`id`)
+) ENGINE=InnoDB AUTO_INCREMENT=14395994 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci
+CREATE TABLE `payments` (
+  `id` bigint unsigned NOT NULL AUTO_INCREMENT,
+  `tenant_id` int unsigned NOT NULL,
+  `order_id` bigint unsigned NOT NULL,
+  `provider` enum('card','paypal','cod','bank_transfer','wallet') NOT NULL,
+  `status` enum('authorized','captured','failed','refunded','unpaid') NOT NULL,
+  `amount` decimal(12,2) NOT NULL,
+  `currency` char(3) NOT NULL,
+  `provider_ref` varchar(64) DEFAULT NULL,
+  `created_at` datetime NOT NULL,
+  `checkout_order_id` bigint unsigned DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uq_payments_checkout_order` (`checkout_order_id`),
+  KEY `fk_payments_order` (`order_id`),
+  CONSTRAINT `fk_payments_order` FOREIGN KEY (`order_id`) REFERENCES `orders` (`id`),
+  CONSTRAINT `ck_payments_checkout_order` CHECK (((`checkout_order_id` is null) or (`checkout_order_id` = `order_id`)))
+) ENGINE=InnoDB AUTO_INCREMENT=5976014 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci
+CREATE TABLE `inventory_movements` (
+  `id` bigint unsigned NOT NULL AUTO_INCREMENT,
+  `tenant_id` int unsigned NOT NULL,
+  `store_id` int unsigned NOT NULL,
+  `product_id` bigint unsigned NOT NULL,
+  `movement_type` enum('IN','OUT','ADJUSTMENT') NOT NULL,
+  `quantity_change` int NOT NULL,
+  `quantity_before` int NOT NULL,
+  `quantity_after` int NOT NULL,
+  `reason` varchar(255) NOT NULL,
+  `created_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  KEY `idx_inventory_product` (`product_id`,`created_at`),
+  KEY `idx_inventory_store` (`tenant_id`,`store_id`),
+  KEY `fk_inventory_store` (`store_id`),
+  CONSTRAINT `fk_inventory_product` FOREIGN KEY (`product_id`) REFERENCES `products` (`id`),
+  CONSTRAINT `fk_inventory_store` FOREIGN KEY (`store_id`) REFERENCES `stores` (`id`)
+) ENGINE=InnoDB AUTO_INCREMENT=83 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci
+CREATE TABLE `inventory_adjustment_requests` (
+  `tenant_id` int unsigned NOT NULL,
+  `store_id` int unsigned NOT NULL,
+  `account_id` bigint unsigned NOT NULL,
+  `request_key` varchar(128) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  `request_hash` char(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  `response_json` json DEFAULT NULL,
+  `created_at` datetime(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
+  PRIMARY KEY (`tenant_id`,`store_id`,`account_id`,`request_key`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci
+PASS: Final integrity checks
