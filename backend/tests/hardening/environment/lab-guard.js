@@ -1,5 +1,6 @@
 const assert = require('node:assert/strict');
 const mysql = require('mysql2/promise');
+const mysqlAuth = require('../../../src/config/mysql-auth');
 const { createClient } = require('redis');
 
 const MYSQL_PORTS_TO_REJECT = new Set([3306, 13306, 33060]);
@@ -28,6 +29,7 @@ function assertLabEnvironment(env = process.env) {
     const allowDdl = env.MARKETHUB_LAB_ALLOW_DDL === '1';
     const guardSchema = allowDdl ? 'markethub_guard_' + id : database;
     return { id, uuid: uuid.toLowerCase(), allowDdl, guardSchema, connection: {
+        ...mysqlAuth(env),
         host: '127.0.0.1', port, user, database, password: env.DB_PASSWORD, connectTimeout: 3000
     } };
 }
