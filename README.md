@@ -1,6 +1,29 @@
 # MarketHub | Release candidate
 
-MarketHub is a multi-tenant marketplace for the Advanced Database Systems project. This integration candidate connects Lujain’s storefront and Elasticsearch search to Store Access and authenticated commerce. Full-copy acceptance is pending.
+MarketHub is a multi-tenant marketplace for the Advanced Database Systems project. It connects a React storefront and Elasticsearch search to authenticated checkout, fulfillment and merchant analytics.
+
+**Full-scale endpoint acceptance passed.** Shared deployment and the full browser demonstration remain pending. Start with the [release checklist](docs/release/FINAL_READINESS.md), [database evidence index](docs/database-evidence/README.md) or [local setup](#local-setup).
+
+## Full-scale endpoint results
+
+Sulieman Tantawi tested [93669fe](https://github.com/sulieman-tantawi/MarketHub/commit/93669fe9a778bbda49f688f70a843ef98b9c1096) on an isolated MySQL 8.0.46 restore with **71,937,558 rows** across eight base tables and migrations through 016. **All 350 requests succeeded** across ten scenarios, with five warmups and 30 measured requests each. All ten P95 targets passed.
+
+| Endpoint | Median (ms) | P95 (ms) | Target (ms) |
+|---|---:|---:|---:|
+| Storefront Stores | 3.18 | 4.05 | 1000 |
+| Storefront Products | 4.94 | 5.75 | 1000 |
+| Elasticsearch Search | 7.71 | 11.99 | 2000 |
+| Merchant Products | 2.64 | 3.10 | 1000 |
+| Inventory Summary | 3.72 | 4.59 | 1000 |
+| Inventory Movements | 2.17 | 3.16 | 1000 |
+| Merchant Orders | 2.59 | 3.38 | 1000 |
+| Analytics Dashboard | 652.49 | 696.53 | 2000 |
+| Customer Order History | 1.81 | 2.68 | 1000 |
+| Checkout COD | 15.15 | 33.72 | 1000 |
+
+These sequential local API timings exclude browser rendering and concurrent load. Checkout excludes cart and quote preparation. Replica routing was disabled. The [financial checks](docs/database-evidence/final-release/final-financial-integrity.txt) recorded zero mismatches across 35 new COD orders. The [integrity record](docs/database-evidence/final-release/final-integrity.txt) shows stock moving from 612 to 577, 75 processed outbox events and zero pending.
+
+Sulieman published the [report](docs/database-evidence/final-release/README.md) and [samples](docs/database-evidence/final-release/final-benchmark.jsonl) in [7237634](https://github.com/sulieman-tantawi/MarketHub/commit/7237634869491bbbb0a137a689a994d360adda52). The later [cold-login fix](https://github.com/sulieman-tantawi/MarketHub/commit/373664c8e96a34e303542ccddd7ecf33a20e5104) received separate regression checks. The performance figures apply to 93669fe only.
 
 ## Request and data flow
 
@@ -19,14 +42,28 @@ npm --prefix frontend ci
 
 ### Prepare one database
 
-Use a dedicated disposable lab for the fixture steps below. For an independently approved clone, compare existing objects against the migration ledger first. A schema export can already contain migrated objects. Never run fixture scripts against an existing marketplace.
+Choose one setup path before applying any SQL.
 
-1. Follow the [isolated bootstrap](backend/tests/hardening/environment/README.md) through marker, synthetic schema, checkout and payment seeds, 001 inventory, 002 outbox, 003 checkout requests and 004 payments. Stop before test workloads. Use separate admin and restricted application accounts.
-2. Follow [team setup](backend/tests/hardening/team/README.md) for **005–010 only** (merchant order index, identity, analytics grant, product index, session generation and product permissions). Use the guarded installer for 011–016. Files from 003 onward are under [proposed](backend/migrations/proposed/).
-3. Before running the installer, follow the [014 checkout preflight](backend/migrations/proposed/014_checkout_cart_revision.md). Confirm 003 is installed, stop checkout writers, verify the backup and ledger, and check for duplicate revisions within each tenant, store and customer. Stop for owner review on duplicates or schema drift. Never delete receipts to force success.
-4. Follow the [pre-final lab guide](backend/tests/hardening/pre-final/README.md). On the fresh lab load its events fixture, then run the installer once in `clean` mode for 011 covering index, 012 event synchronization, 013 customer scope, 014 checkout revision uniqueness, 015 inventory adjustment receipts and 016 full event payload comparison. For a verified 014 lab ledger, use `from-014`. Keep the event job and scheduler disabled. Authenticated startup checks 014 and 015. Grant the API SELECT, INSERT and UPDATE on inventory_adjustment_requests. The installer owner must verify 016 separately. Verify the generated digest column, unique key order, receipt counts and order links before startup.
-5. Verify constraints and grants, active store, approved enrollment pairs and any merchant/admin accounts. See [customer policy](backend/tests/hardening/customer/README.md). Use the generated lab marker and Redis namespace for guarded runs. For a manual fixture shopper enable store 1 in mh_store_access on a fresh isolated fixture only. Do not pre-enable it for automated provisioning tests.
-6. Never use the lab installer on shared data. For shared rollout require owner review, verified backup and restore plan, DDL checksums, orphan and duplicate checks, capacity and lock review, event parity under a writer pause, definer and grant checks, and postflight verification. Stop on partial DDL. Never replay triggers blindly or activate scheduling by default.
+- **Empty application database.** Review the [schema instructions](docs/schema/README.md) before importing the [final DDL](docs/schema/markethub-final-ddl.sql). It includes objects through 016 and the event state row. Provision users, grants and data separately. Do not replay migrations over this export.
+- **Disposable test fixture.** Follow the migration sequence below. The guarded installer expects lab markers and synthetic tables.
+- **Existing database.** Compare the actual definitions, migration ledger and [001–016 checksums](docs/release/migrations.sha256) on an approved restore first. Never load fixtures into an existing marketplace. Follow the [deployment gates](#remaining-release-gates).
+
+The physical model has 19 tables, 145 columns and 19 foreign keys. Open the [ERD PDF](docs/schema/markethub-final-erd.pdf) or [zoomable SVG](docs/schema/markethub-final-erd.svg) and use the [metadata](docs/schema/schema-metadata.json) for column details. The diagrams show physical references. Application authorization is enforced separately.
+
+### Migrations 001–016
+
+| Stage | Changes in order | Fixture instructions |
+|---|---|---|
+| 001–004 | Inventory movements, product outbox, checkout requests, payments | [Isolated bootstrap](backend/tests/hardening/environment/README.md) through the marker, schema, seeds and 004. Stop before test workloads. Keep administrator and application accounts separate. |
+| 005–010 | Merchant order index, identities, analytics permission, product index, session generation, product permissions | Follow [team setup](backend/tests/hardening/team/README.md) for 005–010 only. |
+| 011–014 | Events covering index, event synchronization, customer scope, unique checkout revision | Complete the [014 preflight](backend/migrations/proposed/014_checkout_cart_revision.md) first. The [guarded installer](backend/tests/hardening/pre-final/README.md) handles 011–016 together. |
+| 015–016 | Inventory adjustment receipts and full event payload comparison | The same installer completes both steps. Verify grants, definer and [postflight checks](docs/release/postflight.sql) against the [015–016 runbook](docs/release/015-016.md). |
+
+Files 001–002 are in [migrations](backend/migrations/) and 003–016 in [proposed](backend/migrations/proposed/). Before 014, verify the backup, ledger and 003, stop checkout writers and check for duplicate revisions within each tenant, store and customer. Stop for owner review on duplicates, partial DDL or drift. Never delete receipts to force success.
+
+Load the events fixture only on a fresh lab. Use `clean` for that lab or `from-014` for a verified 014 lab ledger. Keep the scheduled job and scheduler disabled. Check the digest column, key order, receipt counts and order links. Startup checks 014 and 015. Grant the API SELECT, INSERT and UPDATE on `inventory_adjustment_requests`. The installer owner verifies 016 separately.
+
+Verify grants, active stores, approved enrollment pairs and any merchant or admin accounts against the [customer policy](backend/tests/hardening/customer/README.md). Use the generated lab marker and Redis namespace for guarded runs. Only enable store 1 in `mh_store_access` for a manual fixture shopper on a fresh isolated lab. Leave it disabled for automated provisioning tests.
 
 ### Inventory and events
 
@@ -36,7 +73,17 @@ See [the deployment runbook](docs/release/015-016.md) for operator checks, queue
 
 ### Configure and start
 
-Use [the backend template](backend/.env.example) to prepare a private backend/.env locally. Never commit configuration values. Set DB_HOST, DB_PORT, DB_NAME, DB_USER, DB_PASSWORD, REDIS_URL, a unique MARKETHUB_REDIS_PREFIX and a random JWT_SECRET of at least 32 bytes. Use a restricted account on the isolated primary. Required switches and example loopback values follow.
+Use [the backend template](backend/.env.example) to prepare a private backend/.env locally. Never commit configuration values. Set DB_HOST, DB_PORT, DB_NAME, DB_USER, DB_PASSWORD, REDIS_URL, a unique MARKETHUB_REDIS_PREFIX and a random JWT_SECRET of at least 32 bytes. Use a restricted account on the isolated primary.
+
+#### MySQL authentication
+
+The backend [manifest](backend/package.json) and [lockfile](backend/package-lock.json) pin `mysql2` **3.27.0**. A fresh `caching_sha2_password` login over plain TCP can fail with `PUBLIC_KEY_RETRIEVAL_NOT_ALLOWED` even when a warm login succeeds.
+
+For a trusted isolated connection, obtain the verified server **public** PEM from the database owner. Set `DB_SERVER_PUBLIC_KEY_FILE` to its absolute path in the backend environment and restart after key rotation. The [primary pool](backend/src/config/database.js) and [lab guard](backend/tests/hardening/environment/lab-guard.js) use the same [key loader](backend/src/config/mysql-auth.js). An empty setting leaves the driver defaults in place. Never enable unverified key retrieval. Pinning protects the password exchange only. Verify transport protection and each replica, monitoring or standalone client separately.
+
+#### Local service settings
+
+Required switches and example loopback values follow.
 
 ~~~dotenv
 BIND_HOST=127.0.0.1
@@ -101,6 +148,12 @@ npm --prefix frontend run lint
 npm --prefix frontend run build
 ~~~
 
-Use [guarded commerce tests](backend/tests/hardening/environment/README.md), [T04/T05 experiments](backend/tests/hardening/experiments/README.md), [plan measurement](backend/tests/hardening/performance/README.md) and [013 checks](backend/tests/hardening/customer/README.md) on distinct fresh fixtures. The [event evidence](docs/database-evidence/T06/) and [restored-copy measurements](https://github.com/sulieman-tantawi/MarketHub/tree/6f0c886fba2570cb8ad0f383c9fd1c6874c4d0f5/docs/database-evidence) cover specific earlier builds. See the [schema and ERD](https://github.com/sulieman-tantawi/MarketHub/tree/6f0c886fba2570cb8ad0f383c9fd1c6874c4d0f5/docs/schema).
+Use [guarded commerce tests](backend/tests/hardening/environment/README.md), [T04/T05 experiments](backend/tests/hardening/experiments/README.md), [plan measurement](backend/tests/hardening/performance/README.md), [013 checks](backend/tests/hardening/customer/README.md) and the [catalog fixture](backend/tests/hardening/team/catalog.md) on distinct fresh fixtures.
 
-See [the guarded catalog fixture](backend/tests/hardening/team/catalog.md) for live contract checks. Payment is simulated. Live replica routing, shared deployment and final-scale acceptance remain open. Keep the development server local.
+The [release record](docs/release/FINAL_READINESS.md) documents 290 passing runner entries, including parent tests and a focused MySQL 8.4 subset. The [historical database evidence](docs/database-evidence/README.md) separates Sulieman’s earlier experiments from the final endpoint results. Its archived scripts are for research on disposable copies only.
+
+## Remaining release gates
+
+- **Evidence sign-off.** The original `product-worker.log` is pending from Sulieman. The other 13 entries in the [final manifest](docs/database-evidence/final-release/SHA256SUMS) match. Preserve the missing file’s checksum until the original is recovered and verified.
+- **Deployment.** Obtain owner approval and a tested restore point. Review capacity, locks, scope orphans and duplicate receipts. Reconcile event payloads with writers paused, verify the queue, definer and grants, then check API readiness and database postflight. Keep scheduling off. Test cold authentication before opening traffic. Live replica routing still requires separate validation.
+- **Demonstration.** Capture full-copy browser timings, buyer and merchant journeys and a denied operation. Payment is simulated. Keep the development server local.

@@ -10,8 +10,9 @@
 | [93669fe](https://github.com/sulieman-tantawi/MarketHub/commit/93669fe9a778bbda49f688f70a843ef98b9c1096) | Sulieman Tantawi pinned mysql2 and executed the full restored-data benchmark here. |
 | [7237634](https://github.com/sulieman-tantawi/MarketHub/commit/7237634869491bbbb0a137a689a994d360adda52) | Sulieman published the results and schema. Isolated Phase 3 rerun, browser and stress checks. |
 | [373664c](https://github.com/sulieman-tantawi/MarketHub/commit/373664c8e96a34e303542ccddd7ecf33a20e5104) | Cold authentication correction. Fresh lab regression with an operator-supplied public key. No benchmark rerun. |
+| [866bf93](https://github.com/sulieman-tantawi/MarketHub/commit/866bf934c0be9bcb179e5432462f80b34f9b4de6) | Release checklist and checksum rules. The subsequent [historical archive](../database-evidence/README.md) preserves earlier work separately. |
 
-- [x] Preserve commit ancestry. The checklist commit only changes documentation and checkout attributes.
+- [x] Preserve commit ancestry. The documentation cleanup leaves application code, migrations and final schema artifacts unchanged.
 - [ ] Pin the exact submission SHA in the release record. From the checklist snapshot run `git rev-parse HEAD` and compare with `git ls-remote origin refs/heads/integration/release-candidate`. Use that SHA for review and packaging. Reassess changes if the branch advances.
 
 ## Acceptance evidence
@@ -29,6 +30,7 @@ From a clean release tree run each command independently. The last command must 
 sha256sum -c docs/release/migrations.sha256
 (cd docs/schema && sha256sum -c SHA256SUMS)
 (cd docs/database-evidence/F04-F05 && sha256sum -c SHA256SUMS)
+(cd docs/database-evidence && sha256sum -c HISTORICAL_SHA256SUMS)
 (cd docs/database-evidence/final-release && sha256sum -c SHA256SUMS)
 ```
 

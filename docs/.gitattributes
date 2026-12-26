@@ -14,3 +14,17 @@ schema/*.dot text eol=lf
 schema/*.svg text eol=lf
 schema/*.pdf binary
 schema/SHA256SUMS text eol=lf
+
+# Sulieman Tantawi's 6f0c886 archive includes checksummed SQL and text captures.
+database-evidence/T01/** text eol=lf
+database-evidence/T02/** text eol=lf
+database-evidence/T06/** text eol=lf
+database-evidence/T07/** text eol=lf
+database-evidence/T08/** text eol=lf
+database-evidence/T13/** text eol=lf
+database-evidence/elastic-logging/** text eol=lf
+database-evidence/integration/** text eol=lf
+database-evidence/historical/** text eol=lf
+database-evidence/HISTORICAL_SHA256SUMS text eol=lf
+# Preserve whitespace in the original captured patch.
+database-evidence/T08/pre-final/routing-config-diff.txt whitespace=-blank-at-eol
