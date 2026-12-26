@@ -1,0 +1,16 @@
+# Preserve recorded checksums on Windows checkouts and archives.
+database-evidence/F04-F05/**/*.txt text eol=lf
+database-evidence/F04-F05/README.md text eol=lf
+database-evidence/F04-F05/SHA256SUMS text eol=lf
+database-evidence/final-release/*.txt text eol=lf
+database-evidence/final-release/*.json text eol=lf
+database-evidence/final-release/*.jsonl text eol=lf
+database-evidence/final-release/*.md text eol=lf
+database-evidence/final-release/SHA256SUMS text eol=lf
+database-evidence/final-release/product-worker.log -text
+schema/*.sql text eol=lf
+schema/*.json text eol=lf
+schema/*.dot text eol=lf
+schema/*.svg text eol=lf
+schema/*.pdf binary
+schema/SHA256SUMS text eol=lf
