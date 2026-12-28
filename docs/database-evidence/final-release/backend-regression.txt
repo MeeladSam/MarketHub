@@ -1,0 +1,50 @@
+npm notice run backend@1.0.0 test
+npm notice run node --test tests/hardening/environment/lab-guard.test.js tests/hardening/remediation/identifier.test.js tests/hardening/remediation/schema-contract.test.js tests/monitoring/alerts.test.js tests/monitoring/history.test.js tests/monitoring/runbooks.test.js
+✔ requires the explicit loopback port and the provisioned run identity (2.235192ms)
+✔ rejects wildcard or foreign data grants and permits named diagnostics (0.732168ms)
+✔ accepts scoped DDL only with an explicitly separate read-only sentinel (0.199757ms)
+✔ D04 exact decimal identifiers and safe commerce boundary (2.257234ms)
+✔ T02 offline representative fixture matches selected pinned release domains (1.534533ms)
+✔ concurrency fixture SKUs fit the product column and retain distinct UUIDs (6.488522ms)
+✔ healthy metrics produce no active alerts (2.483227ms)
+✔ slow queries require five continuous minutes (0.670478ms)
+✔ temporary latency spike does not fire (0.541266ms)
+✔ long transaction fires immediately (0.412018ms)
+✔ disk above 85 percent fires immediately (0.276765ms)
+✔ replica lag requires five minutes (2.053366ms)
+✔ replication failure requires 15 seconds (0.198774ms)
+✔ high connections require one minute (0.178177ms)
+✔ collector failure requires 20 seconds (0.152967ms)
+✔ repeated evaluations do not duplicate alerts (0.228475ms)
+✔ recovery produces one resolved event (0.618279ms)
+✔ missing data is not treated as healthy (0.128903ms)
+✔ sampling gaps reset pending duration (0.1229ms)
+✔ exact threshold does not fire (0.064931ms)
+✔ event history is bounded (0.11767ms)
+✔ reset clears alert state and history (0.115865ms)
+✔ counter delta divided by elapsed time (0.887683ms)
+✔ counter reset returns unknown (0.099102ms)
+✔ missing counters return unknown (3.946032ms)
+✔ invalid interval returns unknown (0.084086ms)
+✔ p95 calculated from histogram differences (0.965017ms)
+✔ empty interval does not report fake latency (0.19351ms)
+✔ histogram reset is detected (0.125657ms)
+✔ server restart invalidates interval (0.234181ms)
+✔ server identity change invalidates interval (0.161966ms)
+✔ first sample has no calculated rate (0.361225ms)
+✔ second sample produces actual rates (0.195144ms)
+✔ history is limited to one hour (66.189303ms)
+✔ duplicate timestamps are rejected (0.392649ms)
+✔ raw histogram is excluded from public snapshot (0.075728ms)
+✔ history reset clears previous state (0.059439ms)
+✔ every rule has a complete runbook (0.932738ms)
+✔ runbooks are included in alert snapshots (0.996729ms)
+✔ simultaneous alerts emit every event (1.360773ms)
+ℹ tests 40
+ℹ suites 0
+ℹ pass 40
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 367.679836

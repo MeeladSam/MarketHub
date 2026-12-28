@@ -1,0 +1,24 @@
+services:
+  mysql:
+    image: mysql:${MARKETHUB_LAB_MYSQL_VERSION:?Select an explicit MySQL 8.0.46 or 8.4.x image}
+    ports:
+      - "127.0.0.1:${DB_PORT:?Select an unused test port}:3306"
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MARKETHUB_LAB_MYSQL_ROOT_PASSWORD:?Generate a dedicated lab password}
+    command:
+      - --performance-schema=ON
+      - --innodb-buffer-pool-size=128M
+      - --log-bin-trust-function-creators=ON
+    volumes:
+      - mysql-lab:/var/lib/mysql
+
+  redis:
+    image: redis:7.4
+    ports:
+      - "127.0.0.1:${MARKETHUB_LAB_REDIS_PORT:?Select an unused test port}:6379"
+    environment:
+      MARKETHUB_LAB_REDIS_PASSWORD: ${MARKETHUB_LAB_REDIS_PASSWORD:?Generate a dedicated lab password}
+    command: ["sh", "-c", "exec redis-server --save '' --appendonly no --requirepass \"$$MARKETHUB_LAB_REDIS_PASSWORD\""]
+
+volumes:
+  mysql-lab:
