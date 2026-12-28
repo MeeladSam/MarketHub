@@ -273,3 +273,56 @@ deployment to the shared database.
 - Authenticated merchant analytics request returned HTTP 200.
 - All 11 previous browser smoke checks passed.
 - Full-scale performance and visual chart accuracy remain unverified.
+
+## Final integration validation - 2026-12-17
+
+Validated integration commit f9dbabd on Windows using Node.js 24,
+MySQL 8.4.13.1, Redis 7.4 and isolated Docker environments.
+
+| Test suite | Passed | Failed |
+|---|---:|---:|
+| Regression | 131 | 0 |
+| Composition | 6 | 0 |
+| Session security | 6 | 0 |
+| Analytics security | 10 | 0 |
+| Customer integrity | 11 | 0 |
+| Customer provisioning | 11 | 0 |
+| Total | 175 | 0 |
+
+### Customer integrity and provisioning
+
+- Migration 013 rejected invalid cross-store and cross-tenant links.
+- Foreign key enforcement returned expected MySQL errors 1452 and 1451.
+- Eight concurrent first-cart requests returned HTTP 200.
+- Exactly one customer and one customer link were created.
+- Final cart quantity was eight.
+- Concurrent request elapsed time was 158.37 ms.
+- No orphan records were detected.
+- SQL rollback, Redis recovery, historical email collision protection
+  and session revocation checks passed.
+- Ten paired HTTP measurements showed lower repeat-add latency.
+- Repeat adds required no provisioning transaction statements.
+
+### Browser integration
+
+Chrome smoke testing passed at a 390x844 viewport.
+
+Validated registration without customer links, automatic provisioning,
+mock and COD checkout, order history, profile management, merchant
+fulfillment, product editing, stock, archive, analytics, account
+management, monitoring, logout and mobile layout.
+
+### Scope and limitations
+
+These results apply to integration commit f9dbabd and local test
+fixtures, not the shared full-scale dataset.
+
+Focused customer fixtures used migrations 001-010 and 013.
+Migrations 011-012 were outside this focused validation.
+
+The browser test ran on loopback only. The reported Vite security
+advisory remains assigned to the integration maintainer.
+
+Final storefront merge and post-merge validation remain pending.
+No production data or shared database was modified.
+
