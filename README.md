@@ -152,8 +152,9 @@ Use [guarded commerce tests](backend/tests/hardening/environment/README.md), [T0
 
 The [release record](docs/release/FINAL_READINESS.md) documents 290 passing runner entries, including parent tests and a focused MySQL 8.4 subset. The [historical database evidence](docs/database-evidence/README.md) separates Sulieman’s earlier experiments from the final endpoint results. Its archived scripts are for research on disposable copies only.
 
+**Evidence complete.** All 14 files in the [final manifest](docs/database-evidence/final-release/SHA256SUMS) match, including [Sulieman’s original worker log](docs/database-evidence/final-release/product-worker.log).
+
 ## Remaining release gates
 
-- **Evidence sign-off.** The original `product-worker.log` is pending from Sulieman. The other 13 entries in the [final manifest](docs/database-evidence/final-release/SHA256SUMS) match. Preserve the missing file’s checksum until the original is recovered and verified.
-- **Deployment.** Obtain owner approval and a tested restore point. Review capacity, locks, scope orphans and duplicate receipts. Reconcile event payloads with writers paused, verify the queue, definer and grants, then check API readiness and database postflight. Keep scheduling off. Test cold authentication before opening traffic. Live replica routing still requires separate validation.
+- **Deployment.** Obtain owner approval and a tested restore point. Review capacity, locks, orphaned customer links and duplicate receipts. Reconcile event payloads with writers paused, verify the queue, definer and grants, then check API readiness and database postflight. Keep scheduling off. Test cold authentication before opening traffic. Live replica routing still requires separate validation.
 - **Demonstration.** Capture full-copy browser timings, buyer and merchant journeys and a denied operation. Payment is simulated. Keep the development server local.

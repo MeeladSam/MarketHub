@@ -11,7 +11,7 @@ Use the [release checklist](../release/FINAL_READINESS.md) for current deploymen
 | [F04 and F05](F04-F05/README.md) · [deployment runbook](../release/015-016.md) | Inventory adjustment replay and event payload integrity. Use the runbook for 015 and 016. |
 | [Final schema](../schema/README.md) · [DDL](../schema/markethub-final-ddl.sql) · [ERD PDF](../schema/markethub-final-erd.pdf) · [ERD SVG](../schema/markethub-final-erd.svg) | Current schema through 016. Use the [migration manifest](../release/migrations.sha256) for file identity. |
 
-**Pending original file.** The [final manifest](final-release/SHA256SUMS) contains 14 entries. All 13 available files match. Sulieman has been asked for the original `product-worker.log` with SHA-256 `6e63f153dab6169339279e81884b81e182259634dd55bce52d46e93c5c6171a3`. Keep the entry intact and verify the original privately before inclusion. A later run cannot supply this record.
+**Worker evidence verified.** All 14 entries in the [final manifest](final-release/SHA256SUMS) match. Sulieman supplied the [original 932-byte worker log](final-release/product-worker.log). Its SHA-256 is `6e63f153dab6169339279e81884b81e182259634dd55bce52d46e93c5c6171a3`. The source bytes and original manifest are unchanged.
 
 ## Historical experiments
 
@@ -61,7 +61,7 @@ The [archive manifest](HISTORICAL_SHA256SUMS) covers 140 source files. Its paths
 
 The [pre-final schema and its checksums](https://github.com/sulieman-tantawi/MarketHub/tree/6f0c886fba2570cb8ad0f383c9fd1c6874c4d0f5/docs/schema) remain in the pinned source revision. Only the final schema is distributed here.
 
-Run the following from `docs/database-evidence` in a fresh checkout with LF line endings. The four nested manifests check 67 files already covered by the archive manifest. The [release checklist](../release/FINAL_READINESS.md) lists separate checks for current artifacts and the expected missing log.
+Run the following from `docs/database-evidence` in a fresh checkout with LF line endings. The four nested manifests check 67 files already covered by the archive manifest. The [release checklist](../release/FINAL_READINESS.md) lists separate checks for current artifacts including the recovered worker log.
 
 ~~~sh
 sha256sum -c HISTORICAL_SHA256SUMS

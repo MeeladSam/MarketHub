@@ -1,6 +1,6 @@
 # Release candidate · deployment and submission checklist
 
-**Ready for review. Hold evidence sign-off and shared deployment.** The original worker log is missing. The owner must approve the target environment and the release team must complete the full browser demonstration.
+**Evidence complete.** All 14 final-release files match. Shared deployment needs owner approval and the team must still demonstrate the full-copy browser flows.
 
 ## Freeze the revision
 
@@ -21,10 +21,10 @@ Sulieman tested a restored MySQL 8.0.46 copy through 016. The [eight table count
 
 - [x] Reconcile 35 additional COD orders, items and payments (1,835.40 in each group), zero recorded financial mismatches and 35 units deducted (612 → 577). [Integrity checks](../database-evidence/final-release/final-integrity.txt) show 71 completed receipts, 75 processed outbox events, zero pending and matching search stock.
 - [x] Check the [DDL and physical ERD](../schema/README.md). PDF and SVG agree with 19 tables, 145 columns and 19 foreign keys (21 column pairs including two composite keys). The two pairs of parallel arrows are deliberate. Zoom to inspect the identity links where lines cross the heading. Use DDL for full enum values and key columns. Five triggers, one procedure and one disabled event are present. The owner recorded a clean DDL import.
-- [x] Check canonical Git bytes. 9/9 F04–F05, 5/5 schema, 16/16 migration files and 13/14 final-release files match. Windows checkouts can convert LF to CRLF. Use a fresh checkout with the supplied attributes or a clean Git archive.
-- [ ] Recover `docs/database-evidence/final-release/product-worker.log` from Sulieman. The original [manifest](../database-evidence/final-release/SHA256SUMS) requires `6e63f153dab6169339279e81884b81e182259634dd55bce52d46e93c5c6171a3`. Review privately for secrets and verify the exact bytes before inclusion. Git ignores logs. Do not substitute the synthetic worker run, recreate the file or delete the entry.
+- [x] Check canonical Git bytes. 9/9 F04–F05, 5/5 schema, 16/16 migration files and 14/14 final-release files match. Windows checkouts can convert LF to CRLF. Use a fresh checkout with the supplied attributes or a clean Git archive.
+- [x] Verify [Sulieman’s original worker log](../database-evidence/final-release/product-worker.log) against the existing [manifest](../database-evidence/final-release/SHA256SUMS). The 932 bytes match SHA-256 `6e63f153dab6169339279e81884b81e182259634dd55bce52d46e93c5c6171a3`.
 
-From a clean release tree run each command independently. The last command must flag the absent file until recovered.
+From a clean release tree, run each command independently. All five checks should pass.
 
 ```sh
 sha256sum -c docs/release/migrations.sha256
@@ -51,9 +51,19 @@ The first pass required a local TLS client login for fresh lab accounts. Followi
 - [x] Three last-100 trials each committed 100 and rejected 28. Across 288 operations per configuration, opposing locks produced 144 deadlocks without retry. Ordered locks produced zero. Bounded retry restored 288 commits in the opposing case.
 - [ ] Record end-to-end full-copy browser timings and demonstrate buyer, merchant and denial flows on an approved deployment. Synthetic traces and endpoint timings answer separate questions.
 
+## Final acceptance on the integrated application
+
+The application snapshot at `ab1825b` was unchanged by the later documentation and worker evidence commits. The separate [Bana validation appendix](../bana-validation.md) describes `f9dbabd`. Its 175 checks and the prior 290 entries overlap subsequent coverage and must stay separate.
+
+A targeted run with Node 24.15.0, MySQL 8.0.46, Redis 7.0.15 and Elasticsearch 8.15.0 on isolated loopback fixtures passed **233 runner entries**, including parents. The common suites contributed 40 backend offline, 11 unit and 18 frontend entries. Guarded suites contributed 132 account, auth, cart, profile and session entries, 7 access, 6 catalog, 10 market, 5 event, 1 history, 1 checkout, 1 revision and 1 Redis recovery. Zero failed, skipped or cancelled. Clean installs, lint, production build and two dependency audits passed.
+
+Headless Chrome covered desktop and 390 px browsing, search, navigation, a two-unit COD order at 22.00, delivery with cash confirmation, grant, denial and revocation. The worker drained four pending updates and search matched SQL stock at six. The separate mock card replay produced one order and an empty cart. Logging matched 200, 400 and 500 by request ID. The clean and upgrade fixtures retained scheduling off. Readiness returned 503 without UPDATE and 200 after restoration.
+
+Initial lab startup timed out and a restart lacked a historical fixture. Fresh initialization with a longer wait succeeded. The first F04 launch failed with a relative public-key path in a child working directory. All five F04 browser checks passed on a new fixture using an absolute path. No new full-scale, replica or Kibana run is claimed.
+
 ## Shared deployment gates
 
 1. Obtain owner approval, freeze the SHA, confirm target identity, version, capacity and a tested backup and restore point. Rehearse on a restored copy. Never run disposable [lab provisioning](../../backend/tests/hardening/environment/README.md) against shared data.
 2. Compare the ledger, definitions and hashes for 001–016. The standalone DDL initializes an empty schema. For upgrades verify 013 customer scope, 014 duplicate revisions, NULL legacy receipts and idempotency settings. Follow the [015–016 runbook](015-016.md) for receipt permissions, durable definer, EXECUTE grants, queue preservation, historical payload reconciliation and failure recovery. Leave scheduling disabled. Clean and from-014 paths passed nine [postflight](postflight.sql) flags each on both engines. Replay preserved state. Removing UPDATE caused readiness 503 and restoring it returned 200.
 3. Test cold logins before opening traffic. With mysql2 3.27.0 an uncached caching_sha2_password account on plain TCP can reject untrusted key retrieval. For a trusted isolated path, set `DB_SERVER_PUBLIC_KEY_FILE` to an absolute path to the verified server **public** PEM from the DBA, readable by the process. Restart after rotation. The primary pool and lab guard read it. An empty setting preserves the driver default. Never enable unverified key retrieval. Pinning protects password exchange only. Require approved transport protection and check replica, monitoring and standalone clients separately. A warm authentication cache can mask failure.
-4. Validate restricted grants, Redis sessions, search index, worker backlog, health and recovery with the owner. Keep credentials out of evidence. Confirm the final archive includes runnable instructions, DDL, both ERDs and reconciled evidence. Review via the normal PR process only after the open items are resolved. No shared deployment, PR or protected-branch merge took place during this review.
+4. Validate restricted grants, Redis sessions, search index, worker backlog, health and recovery with the owner. Keep credentials out of evidence. Confirm the final archive includes runnable instructions, DDL, both ERDs and reconciled evidence. A reviewed code merge does not authorize shared deployment.
