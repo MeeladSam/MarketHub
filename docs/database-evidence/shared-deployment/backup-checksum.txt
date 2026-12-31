@@ -1,0 +1,1 @@
+f2ad4ef3caef2f29b3188b101a811a0c871b154fd51efb7ab62168fd16e65577  shopdb_full-before-upgrade.sql.gz
