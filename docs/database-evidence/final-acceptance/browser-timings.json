@@ -1,0 +1,313 @@
+{
+  "date": "2026-12-31T09:11:20.323Z",
+  "revision": "379ca5895891445b1f618649b9fa06c368974c0f",
+  "dataset": "markethub_test_restore",
+  "browserVersion": "161.0.8219.4",
+  "viewport": "1440x900",
+  "measuredSamples": 30,
+  "warmupSamples": 6,
+  "rows": [
+    {
+      "scenario": "Store Directory",
+      "sample": 0,
+      "warmup": true,
+      "ms": 221.23,
+      "status": "PASS"
+    },
+    {
+      "scenario": "Store Products",
+      "sample": 0,
+      "warmup": true,
+      "ms": 216.94,
+      "status": "PASS"
+    },
+    {
+      "scenario": "Search Organic",
+      "sample": 0,
+      "warmup": true,
+      "ms": 332.26,
+      "status": "PASS"
+    },
+    {
+      "scenario": "Product Details",
+      "sample": 0,
+      "warmup": true,
+      "ms": 102.02,
+      "status": "PASS"
+    },
+    {
+      "scenario": "Store Directory",
+      "sample": 1,
+      "warmup": false,
+      "ms": 164.88,
+      "status": "PASS"
+    },
+    {
+      "scenario": "Store Products",
+      "sample": 1,
+      "warmup": false,
+      "ms": 133.1,
+      "status": "PASS"
+    },
+    {
+      "scenario": "Search Organic",
+      "sample": 1,
+      "warmup": false,
+      "ms": 333.82,
+      "status": "PASS"
+    },
+    {
+      "scenario": "Product Details",
+      "sample": 1,
+      "warmup": false,
+      "ms": 99,
+      "status": "PASS"
+    },
+    {
+      "scenario": "Store Directory",
+      "sample": 2,
+      "warmup": false,
+      "ms": 150.28,
+      "status": "PASS"
+    },
+    {
+      "scenario": "Store Products",
+      "sample": 2,
+      "warmup": false,
+      "ms": 149.71,
+      "status": "PASS"
+    },
+    {
+      "scenario": "Search Organic",
+      "sample": 2,
+      "warmup": false,
+      "ms": 334.3,
+      "status": "PASS"
+    },
+    {
+      "scenario": "Product Details",
+      "sample": 2,
+      "warmup": false,
+      "ms": 115.01,
+      "status": "PASS"
+    },
+    {
+      "scenario": "Store Directory",
+      "sample": 3,
+      "warmup": false,
+      "ms": 117.55,
+      "status": "PASS"
+    },
+    {
+      "scenario": "Store Products",
+      "sample": 3,
+      "warmup": false,
+      "ms": 149.82,
+      "status": "PASS"
+    },
+    {
+      "scenario": "Search Organic",
+      "sample": 3,
+      "warmup": false,
+      "ms": 316.59,
+      "status": "PASS"
+    },
+    {
+      "scenario": "Product Details",
+      "sample": 3,
+      "warmup": false,
+      "ms": 99.82,
+      "status": "PASS"
+    },
+    {
+      "scenario": "Store Directory",
+      "sample": 4,
+      "warmup": false,
+      "ms": 133.4,
+      "status": "PASS"
+    },
+    {
+      "scenario": "Store Products",
+      "sample": 4,
+      "warmup": false,
+      "ms": 132.5,
+      "status": "PASS"
+    },
+    {
+      "scenario": "Search Organic",
+      "sample": 4,
+      "warmup": false,
+      "ms": 317.01,
+      "status": "PASS"
+    },
+    {
+      "scenario": "Product Details",
+      "sample": 4,
+      "warmup": false,
+      "ms": 99.6,
+      "status": "PASS"
+    },
+    {
+      "scenario": "Store Directory",
+      "sample": 5,
+      "warmup": false,
+      "ms": 133.31,
+      "status": "PASS"
+    },
+    {
+      "scenario": "Store Products",
+      "sample": 5,
+      "warmup": false,
+      "ms": 132.93,
+      "status": "PASS"
+    },
+    {
+      "scenario": "Search Organic",
+      "sample": 5,
+      "warmup": false,
+      "ms": 334.51,
+      "status": "PASS"
+    },
+    {
+      "scenario": "Product Details",
+      "sample": 5,
+      "warmup": false,
+      "ms": 99.54,
+      "status": "PASS"
+    },
+    {
+      "scenario": "Inventory Management",
+      "sample": 0,
+      "warmup": true,
+      "ms": 149.34,
+      "status": "PASS"
+    },
+    {
+      "scenario": "Merchant Products",
+      "sample": 0,
+      "warmup": true,
+      "ms": 116.22,
+      "status": "PASS"
+    },
+    {
+      "scenario": "Inventory Management",
+      "sample": 1,
+      "warmup": false,
+      "ms": 166.05,
+      "status": "PASS"
+    },
+    {
+      "scenario": "Merchant Products",
+      "sample": 1,
+      "warmup": false,
+      "ms": 117.42,
+      "status": "PASS"
+    },
+    {
+      "scenario": "Inventory Management",
+      "sample": 2,
+      "warmup": false,
+      "ms": 149.06,
+      "status": "PASS"
+    },
+    {
+      "scenario": "Merchant Products",
+      "sample": 2,
+      "warmup": false,
+      "ms": 117.05,
+      "status": "PASS"
+    },
+    {
+      "scenario": "Inventory Management",
+      "sample": 3,
+      "warmup": false,
+      "ms": 150.32,
+      "status": "PASS"
+    },
+    {
+      "scenario": "Merchant Products",
+      "sample": 3,
+      "warmup": false,
+      "ms": 115.82,
+      "status": "PASS"
+    },
+    {
+      "scenario": "Inventory Management",
+      "sample": 4,
+      "warmup": false,
+      "ms": 150.15,
+      "status": "PASS"
+    },
+    {
+      "scenario": "Merchant Products",
+      "sample": 4,
+      "warmup": false,
+      "ms": 120.26,
+      "status": "PASS"
+    },
+    {
+      "scenario": "Inventory Management",
+      "sample": 5,
+      "warmup": false,
+      "ms": 145.93,
+      "status": "PASS"
+    },
+    {
+      "scenario": "Merchant Products",
+      "sample": 5,
+      "warmup": false,
+      "ms": 150.43,
+      "status": "PASS"
+    }
+  ],
+  "summary": [
+    {
+      "scenario": "Store Directory",
+      "samples": 5,
+      "median_ms": 133.4,
+      "max_ms": 164.88,
+      "min_ms": 117.55
+    },
+    {
+      "scenario": "Store Products",
+      "samples": 5,
+      "median_ms": 133.1,
+      "max_ms": 149.82,
+      "min_ms": 132.5
+    },
+    {
+      "scenario": "Search Organic",
+      "samples": 5,
+      "median_ms": 333.82,
+      "max_ms": 334.51,
+      "min_ms": 316.59
+    },
+    {
+      "scenario": "Product Details",
+      "samples": 5,
+      "median_ms": 99.6,
+      "max_ms": 115.01,
+      "min_ms": 99
+    },
+    {
+      "scenario": "Inventory Management",
+      "samples": 5,
+      "median_ms": 150.15,
+      "max_ms": 166.05,
+      "min_ms": 145.93
+    },
+    {
+      "scenario": "Merchant Products",
+      "samples": 5,
+      "median_ms": 117.42,
+      "max_ms": 150.43,
+      "min_ms": 115.82
+    }
+  ],
+  "denial": {
+    "status": 403,
+    "ms": 85.18
+  },
+  "pageErrors": [],
+  "unexpectedHttpErrors": []
+}

@@ -1,0 +1,393 @@
+{
+  "monitoredSchema": "markethub_test_restore",
+  "replicatedSchema": "shopdb_full",
+  "status": "healthy",
+  "running": true,
+  "intervalMs": 5000,
+  "lastAttemptAt": "2026-12-31T09:48:08.130Z",
+  "lastSuccessAt": "2026-12-31T09:48:08.159Z",
+  "lastError": null,
+  "consecutiveFailures": 0,
+  "ageMs": 1816,
+  "stale": false,
+  "latest": {
+    "timestamp": "2026-12-31T09:48:08.159Z",
+    "collectionDurationMs": 29,
+    "server": {
+      "id": 1,
+      "maxConnections": 300,
+      "performanceSchema": true
+    },
+    "counters": {
+      "uptime": 3483,
+      "questions": 683,
+      "queries": 757,
+      "transactions": 632,
+      "slowQueries": 0,
+      "connections": 594,
+      "abortedConnections": 572,
+      "rowLockWaits": 0,
+      "rowLockTimeMs": 0
+    },
+    "saturation": {
+      "threadsConnected": 9,
+      "threadsRunning": 3,
+      "openTransactions": 0,
+      "longestTransactionSeconds": 0,
+      "activeLockWaits": 0,
+      "bufferPoolHitRatio": 99.7258,
+      "cpuUtilizationPercent": 0.55,
+      "cpuLogicalCores": 20,
+      "loadAverage1m": 0.16,
+      "diskUsagePercent": 5.79,
+      "diskAvailableGiB": 900.29,
+      "replicaStatus": "healthy",
+      "replicaLagSeconds": 0,
+      "replicaIoRunning": true,
+      "replicaSqlRunning": true,
+      "connectionUsagePercent": 3
+    },
+    "topQueries": [
+      {
+        "digest": "c9fa5c7a300f140a8bbfaaa14705fbaaa33badb44046b9ac9e3160a532ecb601",
+        "executions": 42,
+        "totalSeconds": 0.1,
+        "averageMs": 2.39,
+        "historicalP95Ms": 3.467,
+        "rowsExamined": 109349,
+        "rowsSent": 43
+      },
+      {
+        "digest": "97e77928381bac80083593aa4df26054ccfb123e26c83c804f6bfd9c7fd0690a",
+        "executions": 1,
+        "totalSeconds": 0.062,
+        "averageMs": 61.719,
+        "historicalP95Ms": 63.096,
+        "rowsExamined": 0,
+        "rowsSent": 0
+      },
+      {
+        "digest": "63dacda6e22f9e1f8378baf943a423e4dc57d41402e3126a6fd55525e1638144",
+        "executions": 7,
+        "totalSeconds": 0.059,
+        "averageMs": 8.404,
+        "historicalP95Ms": 13.183,
+        "rowsExamined": 329,
+        "rowsSent": 7
+      },
+      {
+        "digest": "f2b9be5f0f32ca7507e4ddf133cd2fad0993a1c26fde9caa6f067b1af2b7603c",
+        "executions": 5,
+        "totalSeconds": 0.044,
+        "averageMs": 8.809,
+        "historicalP95Ms": 10,
+        "rowsExamined": 0,
+        "rowsSent": 0
+      },
+      {
+        "digest": "248f87a5290205861f3d716311fea6188675f21c5a0b260efc5fbb688db23fa4",
+        "executions": 12,
+        "totalSeconds": 0.035,
+        "averageMs": 2.916,
+        "historicalP95Ms": 4.571,
+        "rowsExamined": 30552,
+        "rowsSent": 48
+      },
+      {
+        "digest": "f944e7513ca2c7a68cf9b0b7c203165e01c9ca2d54d40c63b5544665e837cc53",
+        "executions": 19,
+        "totalSeconds": 0.028,
+        "averageMs": 1.489,
+        "historicalP95Ms": 21.878,
+        "rowsExamined": 57,
+        "rowsSent": 19
+      },
+      {
+        "digest": "8d74e9a9425c1de104d49ae59a9d54a7b2259653b0e25ca49d3bdbd2ec635637",
+        "executions": 1,
+        "totalSeconds": 0.013,
+        "averageMs": 13.27,
+        "historicalP95Ms": 13.804,
+        "rowsExamined": 14,
+        "rowsSent": 1
+      },
+      {
+        "digest": "3af66e75c89361b254de17e13f2d18960e71db3d461b61f76f404d0b16c64b27",
+        "executions": 1,
+        "totalSeconds": 0.012,
+        "averageMs": 12.461,
+        "historicalP95Ms": 12.589,
+        "rowsExamined": 1,
+        "rowsSent": 1
+      },
+      {
+        "digest": "44a2d650b1dc6996da708c8c37de4044aa267522c1dd1e35cd6d02225dd7445c",
+        "executions": 1,
+        "totalSeconds": 0.009,
+        "averageMs": 9.308,
+        "historicalP95Ms": 9.55,
+        "rowsExamined": 1,
+        "rowsSent": 1
+      },
+      {
+        "digest": "bf141872db0dc14ba7be2f020c620ef9bcd7b605a4ce0be9fe73541672eaccf6",
+        "executions": 23,
+        "totalSeconds": 0.007,
+        "averageMs": 0.294,
+        "historicalP95Ms": 0.501,
+        "rowsExamined": 23,
+        "rowsSent": 23
+      }
+    ],
+    "interval": {
+      "intervalSeconds": 5.036,
+      "queriesPerSecond": 2.78,
+      "questionsPerSecond": 2.78,
+      "transactionsPerSecond": 0,
+      "slowQueriesPerSecond": 0,
+      "abortedConnectionsPerSecond": 0,
+      "lockWaitsPerSecond": 0,
+      "p95Ms": 16.596,
+      "statementCount": 14
+    }
+  },
+  "history": [
+    {
+      "timestamp": "2026-12-31T09:47:58.083Z",
+      "intervalSeconds": null,
+      "queriesPerSecond": null,
+      "questionsPerSecond": null,
+      "transactionsPerSecond": null,
+      "slowQueriesPerSecond": null,
+      "abortedConnectionsPerSecond": null,
+      "lockWaitsPerSecond": null,
+      "p95Ms": null,
+      "statementCount": null,
+      "threadsConnected": 8,
+      "threadsRunning": 3,
+      "openTransactions": 0,
+      "longestTransactionSeconds": 0,
+      "activeLockWaits": 0,
+      "bufferPoolHitRatio": 99.7269,
+      "cpuUtilizationPercent": null,
+      "cpuLogicalCores": 20,
+      "loadAverage1m": 0.18,
+      "diskUsagePercent": 5.79,
+      "diskAvailableGiB": 900.29,
+      "replicaStatus": "healthy",
+      "replicaLagSeconds": 0,
+      "replicaIoRunning": true,
+      "replicaSqlRunning": true,
+      "connectionUsagePercent": 2.67,
+      "maxConnections": 300
+    },
+    {
+      "timestamp": "2026-12-31T09:48:03.123Z",
+      "intervalSeconds": 5.04,
+      "queriesPerSecond": 2.778,
+      "questionsPerSecond": 2.778,
+      "transactionsPerSecond": 0,
+      "slowQueriesPerSecond": 0,
+      "abortedConnectionsPerSecond": 0,
+      "lockWaitsPerSecond": 0,
+      "p95Ms": 87.096,
+      "statementCount": 14,
+      "threadsConnected": 9,
+      "threadsRunning": 3,
+      "openTransactions": 0,
+      "longestTransactionSeconds": 0,
+      "activeLockWaits": 0,
+      "bufferPoolHitRatio": 99.7258,
+      "cpuUtilizationPercent": 0.31,
+      "cpuLogicalCores": 20,
+      "loadAverage1m": 0.17,
+      "diskUsagePercent": 5.79,
+      "diskAvailableGiB": 900.29,
+      "replicaStatus": "healthy",
+      "replicaLagSeconds": 0,
+      "replicaIoRunning": true,
+      "replicaSqlRunning": true,
+      "connectionUsagePercent": 3,
+      "maxConnections": 300
+    },
+    {
+      "timestamp": "2026-12-31T09:48:08.159Z",
+      "intervalSeconds": 5.036,
+      "queriesPerSecond": 2.78,
+      "questionsPerSecond": 2.78,
+      "transactionsPerSecond": 0,
+      "slowQueriesPerSecond": 0,
+      "abortedConnectionsPerSecond": 0,
+      "lockWaitsPerSecond": 0,
+      "p95Ms": 16.596,
+      "statementCount": 14,
+      "threadsConnected": 9,
+      "threadsRunning": 3,
+      "openTransactions": 0,
+      "longestTransactionSeconds": 0,
+      "activeLockWaits": 0,
+      "bufferPoolHitRatio": 99.7258,
+      "cpuUtilizationPercent": 0.55,
+      "cpuLogicalCores": 20,
+      "loadAverage1m": 0.16,
+      "diskUsagePercent": 5.79,
+      "diskAvailableGiB": 900.29,
+      "replicaStatus": "healthy",
+      "replicaLagSeconds": 0,
+      "replicaIoRunning": true,
+      "replicaSqlRunning": true,
+      "connectionUsagePercent": 3,
+      "maxConnections": 300
+    }
+  ],
+  "sampleCount": 3,
+  "windowMinutes": 60,
+  "alerting": {
+    "evaluatedAt": "2026-12-31T09:48:08.161Z",
+    "activeCount": 0,
+    "pendingCount": 0,
+    "alerts": [
+      {
+        "id": "slow-queries",
+        "name": "High query latency",
+        "severity": "warning",
+        "durationMs": 300000,
+        "status": "normal",
+        "conditionSince": null,
+        "firingSince": null,
+        "dataAvailable": true,
+        "runbook": {
+          "condition": "Query p95 > 50 ms for 5 minutes",
+          "checks": [
+            "Check statement count and current query traffic.",
+            "Inspect top query digests by total execution time.",
+            "Inspect execution plans and rows examined."
+          ],
+          "action": "Identify the expensive query and test an indexing or query optimization in staging.",
+          "recovery": "Verify p95 returns to 50 ms or below under comparable traffic."
+        }
+      },
+      {
+        "id": "long-transaction",
+        "name": "Long running transaction",
+        "severity": "warning",
+        "durationMs": 0,
+        "status": "normal",
+        "conditionSince": null,
+        "firingSince": null,
+        "dataAvailable": true,
+        "runbook": {
+          "condition": "Longest transaction > 60 seconds",
+          "checks": [
+            "Inspect information_schema.innodb_trx.",
+            "Identify the owning application session.",
+            "Check lock waits and transaction activity."
+          ],
+          "action": "Coordinate with the transaction owner. Shorten transaction scope or batch large operations.",
+          "recovery": "Verify transaction age returns to 60 seconds or below."
+        }
+      },
+      {
+        "id": "disk-usage",
+        "name": "High disk usage",
+        "severity": "critical",
+        "durationMs": 0,
+        "status": "normal",
+        "conditionSince": null,
+        "firingSince": null,
+        "dataAvailable": true,
+        "runbook": {
+          "condition": "Database filesystem usage > 85%",
+          "checks": [
+            "Check filesystem usage with df -h.",
+            "Inspect database, backup and binary log sizes.",
+            "Check retention policies and recent growth."
+          ],
+          "action": "Expand storage or safely remove verified expired backups. Never manually delete MySQL data files or required binary logs.",
+          "recovery": "Verify filesystem usage returns to 85% or below."
+        }
+      },
+      {
+        "id": "replica-lag",
+        "name": "High replication lag",
+        "severity": "warning",
+        "durationMs": 300000,
+        "status": "normal",
+        "conditionSince": null,
+        "firingSince": null,
+        "dataAvailable": true,
+        "runbook": {
+          "condition": "Replica lag > 30 seconds for 5 minutes",
+          "checks": [
+            "Inspect SHOW REPLICA STATUS.",
+            "Check replication errors and worker activity.",
+            "Inspect large transactions and replica resource usage."
+          ],
+          "action": "Route freshness-sensitive reads to the primary and investigate replication bottlenecks.",
+          "recovery": "Verify replication threads are healthy and lag returns to 30 seconds or below."
+        }
+      },
+      {
+        "id": "replica-failure",
+        "name": "Replication unhealthy",
+        "severity": "critical",
+        "durationMs": 15000,
+        "status": "normal",
+        "conditionSince": null,
+        "firingSince": null,
+        "dataAvailable": true,
+        "runbook": {
+          "condition": "Replication unhealthy for 15 seconds",
+          "checks": [
+            "Check replica connectivity and container status.",
+            "Inspect IO and SQL thread states and errors.",
+            "Verify source identity, GTID and read-only protection."
+          ],
+          "action": "Keep application reads on the primary until the replication fault is diagnosed and corrected.",
+          "recovery": "Verify replica identity, protection, running threads and zero replication errors."
+        }
+      },
+      {
+        "id": "high-connections",
+        "name": "High connection usage",
+        "severity": "warning",
+        "durationMs": 60000,
+        "status": "normal",
+        "conditionSince": null,
+        "firingSince": null,
+        "dataAvailable": true,
+        "runbook": {
+          "condition": "Connection usage > 90% for 60 seconds",
+          "checks": [
+            "Inspect Threads_connected and max_connections.",
+            "Inspect active and idle sessions.",
+            "Check application connection pool configuration."
+          ],
+          "action": "Investigate connection leaks and excessive pool sizes before increasing connection limits.",
+          "recovery": "Verify connection usage returns to 90% or below."
+        }
+      },
+      {
+        "id": "collector-failure",
+        "name": "Database metrics unavailable",
+        "severity": "critical",
+        "durationMs": 20000,
+        "status": "normal",
+        "conditionSince": null,
+        "firingSince": null,
+        "dataAvailable": true,
+        "runbook": {
+          "condition": "Collector unavailable for 20 seconds",
+          "checks": [
+            "Check the last successful collection timestamp.",
+            "Inspect sanitized collector error codes.",
+            "Verify database connectivity and monitor permissions."
+          ],
+          "action": "Restore collector connectivity or configuration without granting unnecessary privileges.",
+          "recovery": "Verify fresh successful samples and normal collector status."
+        }
+      }
+    ],
+    "events": []
+  }
+}

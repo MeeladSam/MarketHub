@@ -1,0 +1,6 @@
+           Replica_IO_Running: Yes
+          Replica_SQL_Running: Yes
+        Seconds_Behind_Source: 0
+                Last_IO_Errno: 0
+               Last_SQL_Errno: 0
+                  Source_UUID: [verified-primary-uuid]

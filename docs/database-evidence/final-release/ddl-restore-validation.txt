@@ -1,0 +1,19 @@
+PASS: Database identity
+PASS: DDL safety and initialization
+Validation database: markethub_ddl_validation_1798130391427
+PASS: Fresh DDL import
+PASS: Tables 19
+PASS: Columns 145
+PASS: Foreign Keys 19
+PASS: Triggers 5
+PASS: Procedures 1
+PASS: Disabled Events 1
+PASS: Columns matched 145
+PASS: Indexes matched 81
+PASS: Foreign Key Rules matched 19
+PASS: Foreign Key Columns matched 21
+PASS: Partitions matched 22
+PASS: Initial event state
+PASS: Restored procedure execution
+PASS: Final initialized DDL saved
+PASS: FRESH SCHEMA VALIDATION COMPLETE

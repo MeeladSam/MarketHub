@@ -1,0 +1,2 @@
+PASS: Actual replica connection refused
+PASS: Primary fallback returned 20 rows

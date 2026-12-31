@@ -1,0 +1,27 @@
+<svg viewBox="0 0 500 460" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <linearGradient id="wall" x2="0" y2="1"><stop stop-color="#adcaff"/><stop offset="1" stop-color="#edf5ff"/></linearGradient>
+    <linearGradient id="glass" x2="0.8" y2="1"><stop stop-color="#142f71"/><stop offset="1" stop-color="#335fba"/></linearGradient>
+    <path id="stripe" d="M0 0h40l10 72v12a25 25 0 0 1-50 0V72Z"/>
+    <path id="bag" d="M0 0h71l9 88h-89Z"/>
+  </defs>
+  <circle cx="250" cy="222" r="207" fill="#dfebff"/>
+  <ellipse cx="257" cy="398" rx="234" ry="19" fill="#c2d7fb"/>
+  <rect x="78" y="93" width="344" height="303" rx="10" fill="url(#wall)"/>
+  <rect x="66" y="76" width="368" height="36" rx="11" fill="#142f71"/>
+  <path d="M105 395V201h180v194m16 0V201h95v194" fill="url(#glass)"/>
+  <path d="M111 314l94-98h50L111 362m122-4 46-52v23l-46 50m75-72 83-84v32l-83 83" fill="#fff" opacity=".12"/>
+  <path d="M317 298v28" stroke="white" stroke-width="6" stroke-linecap="round"/>
+  <rect x="95" y="369" width="198" height="28" rx="5" fill="#709df1"/>
+  <path d="M77 108h346l27 71H50z" fill="#fff"/>
+  <g fill="#2563eb"><use href="#stripe" x="50" y="108"/><use href="#stripe" x="150" y="108"/><use href="#stripe" x="250" y="108"/><use href="#stripe" x="350" y="108"/></g>
+  <g fill="#fff"><use href="#stripe" x="100" y="108"/><use href="#stripe" x="200" y="108"/><use href="#stripe" x="300" y="108"/><use href="#stripe" x="400" y="108"/></g>
+  <path fill="#2563eb" d="M50 180l27-72h13l10 72m50 0 7-72h33l10 72m50 0-5-72h40l15 72m50 0-15-72h40l25 72"/>
+  <path fill="#fff" d="M400 180l-25-72h48l27 72"/>
+  <g transform="translate(145 263)"><use href="#bag" fill="#ffbd62"/><path d="M17 11v-20a18 18 0 0 1 36 0v20" fill="none" stroke="#fff" stroke-width="6"/></g>
+  <g transform="translate(207 298) scale(.68)"><use href="#bag" fill="#fc826d"/><path d="M17 11v-20a18 18 0 0 1 36 0v20" stroke="#fff" stroke-width="6" fill="none"/></g>
+  <path fill="#168b78" d="M72 348Q4 302 23 269q36 4 53 68-25-91 8-106 24 25 3 100 21-64 52-57 12 30-51 74"/>
+  <path fill="#ff9371" d="M41 336h75l-10 62H51Z"/>
+  <g transform="translate(366 315)"><use href="#bag" fill="#2563eb"/><path d="M17 11v-20a18 18 0 0 1 36 0v20" fill="none" stroke="#152e66" stroke-width="6"/><path d="M17 64V32l19 19 18-19v32" fill="none" stroke="white" stroke-width="7"/></g>
+  <path d="M38 29l5 17 17 5-17 5-5 17-5-17-17-5 17-5zm420 184 5 18 18 5-18 5-5 18-5-18-18-5 18-5z" fill="#f9ad36"/>
+</svg>

@@ -1,0 +1,13 @@
+                  Source_Host: 172.29.91.67
+                  Source_Port: 3306
+           Replica_IO_Running: Yes
+          Replica_SQL_Running: Yes
+      Replicate_Wild_Do_Table: shopdb\_full.%
+        Seconds_Behind_Source: 0
+                Last_IO_Errno: 0
+                Last_IO_Error:
+               Last_SQL_Errno: 0
+               Last_SQL_Error:
+             Source_Server_Id: 1
+                  Source_UUID: e57e7f6b-bc55-11f1-a6a9-00155d853e67
+                Auto_Position: 1
