@@ -1,0 +1,45 @@
+PASS: Safe database and merchant grants
+Stock before: 577
+PASS: Customer Login: 694.09 ms
+PASS: Existing cart is empty
+PASS: Add to Cart: 98.7 ms
+PASS: Checkout Quote: 150.05 ms
+Committed order ID: 6000072
+PASS: Checkout COD: 165.05 ms
+┌─────────┬─────────┬───────────────────────────┬───────────┬─────────┬──────────┬──────────┬────────────────┬────────────────┬─────────────────┬────────────┬──────────┬──────────────┬───────────┬──────────┬───────────┬───────┐
+│ (index) │ id      │ order_number              │ status    │ total   │ store_id │ provider │ payment_status │ payment_amount │ payment_matches │ product_id │ quantity │ item_matches │ stock_qty │ receipts │ movements │ items │
+├─────────┼─────────┼───────────────────────────┼───────────┼─────────┼──────────┼──────────┼────────────────┼────────────────┼─────────────────┼────────────┼──────────┼──────────────┼───────────┼──────────┼───────────┼───────┤
+│ 0       │ 6000072 │ 'MH-B64985CCC7A40F655E3C' │ 'pending' │ '52.44' │ 1        │ 'cod'    │ 'unpaid'       │ '52.44'        │ 1               │ 2          │ 1        │ 1            │ 576       │ 1        │ 1         │ 1     │
+└─────────┴─────────┴───────────────────────────┴───────────┴─────────┴──────────┴──────────┴────────────────┴────────────────┴─────────────────┴────────────┴──────────┴──────────────┴───────────┴──────────┴───────────┴───────┘
+PASS: Checkout SQL reconciliation
+PASS: Customer Order History: 116.86 ms
+PASS: Merchant Orders: 481.11 ms
+PASS: Order confirmed: 87.81 ms
+PASS: Order processing: 99.32 ms
+PASS: Order shipped: 99.99 ms
+PASS: Order delivered: 132.28 ms
+┌─────────┬─────────┬───────────────────────────┬─────────────┬─────────┬──────────┬──────────┬────────────────┬────────────────┬─────────────────┬────────────┬──────────┬──────────────┬───────────┬──────────┬───────────┬───────┐
+│ (index) │ id      │ order_number              │ status      │ total   │ store_id │ provider │ payment_status │ payment_amount │ payment_matches │ product_id │ quantity │ item_matches │ stock_qty │ receipts │ movements │ items │
+├─────────┼─────────┼───────────────────────────┼─────────────┼─────────┼──────────┼──────────┼────────────────┼────────────────┼─────────────────┼────────────┼──────────┼──────────────┼───────────┼──────────┼───────────┼───────┤
+│ 0       │ 6000072 │ 'MH-B64985CCC7A40F655E3C' │ 'delivered' │ '52.44' │ 1        │ 'cod'    │ 'captured'     │ '52.44'        │ 1               │ 2          │ 1        │ 1            │ 576       │ 1        │ 1         │ 1     │
+└─────────┴─────────┴───────────────────────────┴─────────────┴─────────┴──────────┴──────────┴────────────────┴────────────────┴─────────────────┴────────────┴──────────┴──────────────┴───────────┴──────────┴───────────┴───────┘
+===== FINAL TIMINGS =====
+┌────────────────────────┬────────┐
+│ (index)                │ Values │
+├────────────────────────┼────────┤
+│ Customer Login         │ 694.09 │
+│ Add to Cart            │ 98.7   │
+│ Checkout Quote         │ 150.05 │
+│ Checkout COD           │ 165.05 │
+│ Customer Order History │ 116.86 │
+│ Merchant Orders        │ 481.11 │
+│ Order confirmed        │ 87.81  │
+│ Order processing       │ 99.32  │
+│ Order shipped          │ 99.99  │
+│ Order delivered        │ 132.28 │
+└────────────────────────┴────────┘
+PASS: One complete order lifecycle
+PASS: COD payment reconciliation
+PASS: Stock deduction exactly once
+PASS: One receipt and one movement
+PASS: Zero unexpected errors

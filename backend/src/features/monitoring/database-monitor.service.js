@@ -1,4 +1,5 @@
 const mysql = require('mysql2/promise');
+const mysqlAuth = require('../../config/mysql-auth');
 
 const {
   collectDatabaseMetrics
@@ -198,6 +199,7 @@ function start() {
     port: Number(process.env.MONITOR_DB_PORT || 3306),
     user: process.env.MONITOR_DB_USER,
     password: process.env.MONITOR_DB_PASSWORD,
+        ...mysqlAuth({ DB_SERVER_PUBLIC_KEY_FILE: process.env.MONITOR_DB_SERVER_PUBLIC_KEY_FILE }),
     connectionLimit: 2,
     queueLimit: 5,
     connectTimeout: 3000

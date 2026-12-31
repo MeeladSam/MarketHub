@@ -1,0 +1,34 @@
++--------------+
+| tables_count |
++--------------+
+|           19 |
++--------------+
++---------------+
+| columns_count |
++---------------+
+|           145 |
++---------------+
++--------------+
+| foreign_keys |
++--------------+
+|           19 |
++--------------+
++-------------------------+----------------+
+| TRIGGER_NAME            | DEFINER        |
++-------------------------+----------------+
+| trg_product_sync_insert | root@localhost |
+| trg_product_sync_update | root@localhost |
+| trg_product_sync_delete | root@localhost |
+| mh_accounts_revoke      | root@localhost |
+| events_sync_enqueue     | root@localhost |
++-------------------------+----------------+
++-------------------------+----------------+---------------+
+| ROUTINE_NAME            | DEFINER        | SECURITY_TYPE |
++-------------------------+----------------+---------------+
+| sync_partitioned_events | root@localhost | DEFINER       |
++-------------------------+----------------+---------------+
++-----------------------------+----------+----------------+
+| EVENT_NAME                  | STATUS   | DEFINER        |
++-----------------------------+----------+----------------+
+| events_partitioned_sync_job | DISABLED | root@localhost |
++-----------------------------+----------+----------------+

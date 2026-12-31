@@ -1,0 +1,13 @@
+┌─────────┬───────────────┬────────────────────────────┬────────────────────────────────────────┐
+│ (index) │ db            │ account                    │ uuid                                   │
+├─────────┼───────────────┼────────────────────────────┼────────────────────────────────────────┤
+│ 0       │ 'shopdb_full' │ 'markethub_team@localhost' │ '[verified-primary-uuid]' │
+└─────────┴───────────────┴────────────────────────────┴────────────────────────────────────────┘
+/api/health HTTP 200
+/api/ready HTTP 200
+/api/catalog/stores?page=1&limit=12 HTTP 200
+PASS: Unprovisioned stores are hidden
+/api/catalog/stores/1/products?page=1&limit=12 HTTP 404
+PASS: Store access policy enforced
+PASS: All 60001 products accessible through SQL
+PASS: Shared application readiness

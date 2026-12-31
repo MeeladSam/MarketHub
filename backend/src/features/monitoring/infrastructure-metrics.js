@@ -1,6 +1,7 @@
 const os = require('node:os');
 const fs = require('node:fs/promises');
 const mysql = require('mysql2/promise');
+const mysqlAuth = require('../../config/mysql-auth');
 
 let replica = null;
 let previousCpu = null;
@@ -95,6 +96,7 @@ async function collectReplica() {
         ),
         user: process.env.MONITOR_REPLICA_USER,
         password: process.env.MONITOR_REPLICA_PASSWORD,
+        ...mysqlAuth({ DB_SERVER_PUBLIC_KEY_FILE: process.env.MONITOR_REPLICA_SERVER_PUBLIC_KEY_FILE }),
         connectionLimit: 1,
         queueLimit: 2,
         connectTimeout: 2000

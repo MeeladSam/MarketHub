@@ -1,0 +1,18 @@
+┌─────────┬───────────────┬───────────┬────────────────────────────────────────┬───────────┐
+│ (index) │ db            │ server_id │ uuid                                   │ read_only │
+├─────────┼───────────────┼───────────┼────────────────────────────────────────┼───────────┤
+│ 0       │ 'shopdb_full' │ 1         │ 'e57e7f6b-bc55-11f1-a6a9-00155d853e67' │ 0         │
+│ 1       │ 'shopdb_full' │ 2         │ '6a07ee9f-f619-11f1-8bc3-c2927e7becbe' │ 1         │
+└─────────┴───────────────┴───────────┴────────────────────────────────────────┴───────────┘
+PASS: Trusted replica authentication
+PASS: Matching database identities
+PASS: Live replica health
+┌─────────┬─────────────────┬───────────┬──────┬─────────┐
+│ (index) │ operation       │ source    │ rows │ ms      │
+├─────────┼─────────────────┼───────────┼──────┼─────────┤
+│ 0       │ 'Normal browse' │ 'replica' │ 20   │ '32.52' │
+│ 1       │ 'Fresh browse'  │ 'primary' │ 20   │ '8.70'  │
+└─────────┴─────────────────┴───────────┴──────┴─────────┘
+PASS: Live replica routing
+PASS: Fresh reads use primary
+PASS: Matching query results

@@ -1,4 +1,5 @@
 const mysql = require('mysql2/promise');
+const mysqlAuth = require('./mysql-auth');
 
 const enabled = process.env.REPLICA_ENABLED === 'true';
 
@@ -12,6 +13,7 @@ const replicaPool = enabled
         port: Number(process.env.REPLICA_PORT || 3308),
         user: process.env.REPLICA_USER,
         password: process.env.REPLICA_PASSWORD,
+        ...mysqlAuth({ DB_SERVER_PUBLIC_KEY_FILE: process.env.REPLICA_SERVER_PUBLIC_KEY_FILE }),
         database: process.env.DB_NAME,
         waitForConnections: true,
         connectionLimit: 10,

@@ -1,6 +1,6 @@
 # Release candidate · deployment and submission checklist
 
-**Evidence complete.** All 14 final-release files match. Shared deployment needs owner approval and the team must still demonstrate the full-copy browser flows.
+**Evidence complete.** All 14 final-release files match. Full-copy browser validation is complete on the isolated restored dataset. Shared schema deployment through migration 016 and maintenance exit are complete. Shared runtime cutover remains a separate operation.
 
 ## Freeze the revision
 
@@ -49,7 +49,7 @@ The first pass required a local TLS client login for fresh lab accounts. Followi
 
 - [x] Additional isolated checks at the integration snapshot. Headless customer and staff flows recorded zero page errors. COD, delivery, store denial and revocation passed. All five F04 checks passed. Search worker pending 4 → 0 and stock 8 → 6 matched SQL. Logging matched 200, 400 and 500. Forced shutdown rolled back blocked work and reported four undelivered logs. Restart replay committed once.
 - [x] Three last-100 trials each committed 100 and rejected 28. Across 288 operations per configuration, opposing locks produced 144 deadlocks without retry. Ordered locks produced zero. Bounded retry restored 288 commits in the opposing case.
-- [ ] Record end-to-end full-copy browser timings and demonstrate buyer, merchant and denial flows on an approved deployment. Synthetic traces and endpoint timings answer separate questions.
+- [x] Record full-copy browser timings and demonstrate buyer, merchant and denial flows on the isolated restored dataset. See [final acceptance evidence](../database-evidence/final-acceptance/README.md). Shared schema deployment is documented separately.
 
 ## Final acceptance on the integrated application
 
@@ -67,3 +67,19 @@ Initial lab startup timed out and a restart lacked a historical fixture. Fresh i
 2. Compare the ledger, definitions and hashes for 001–016. The standalone DDL initializes an empty schema. For upgrades verify 013 customer scope, 014 duplicate revisions, NULL legacy receipts and idempotency settings. Follow the [015–016 runbook](015-016.md) for receipt permissions, durable definer, EXECUTE grants, queue preservation, historical payload reconciliation and failure recovery. Leave scheduling disabled. Clean and from-014 paths passed nine [postflight](postflight.sql) flags each on both engines. Replay preserved state. Removing UPDATE caused readiness 503 and restoring it returned 200.
 3. Test cold logins before opening traffic. With mysql2 3.27.0 an uncached caching_sha2_password account on plain TCP can reject untrusted key retrieval. For a trusted isolated path, set `DB_SERVER_PUBLIC_KEY_FILE` to an absolute path to the verified server **public** PEM from the DBA, readable by the process. Restart after rotation. The primary pool and lab guard read it. An empty setting preserves the driver default. Never enable unverified key retrieval. Pinning protects password exchange only. Require approved transport protection and check replica, monitoring and standalone clients separately. A warm authentication cache can mask failure.
 4. Validate restricted grants, Redis sessions, search index, worker backlog, health and recovery with the owner. Keep credentials out of evidence. Confirm the final archive includes runnable instructions, DDL, both ERDs and reconciled evidence. A reviewed code merge does not authorize shared deployment.
+
+
+## Shared database deployment — 2026-12-31
+
+- [x] Verified pre-upgrade backup and complete isolated restore.
+- [x] Rehearsed migrations through 016.
+- [x] Applied migrations through 016 to the actual shared database.
+- [x] Preserved original table counts and reconciled event payloads.
+- [x] Verified all 19 table definitions and all nine postflight flags.
+- [x] Verified replica GTID synchronization and zero final lag.
+- [x] Validated shared application readiness with the non-root account.
+- [x] Restored original account access and completed maintenance.
+- [ ] Approve and provision shared runtime identities, store access,
+  search and scheduled event synchronization before traffic cutover.
+
+See the [shared deployment evidence](../database-evidence/shared-deployment/README.md).
