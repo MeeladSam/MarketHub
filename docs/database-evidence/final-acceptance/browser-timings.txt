@@ -1,0 +1,56 @@
+Store: Rodriguez Figueroa and Sanchez Market
+Store ID: 1
+Store Directory warmup 221.23 ms
+Store Products warmup 216.94 ms
+Search Organic warmup 332.26 ms
+Product Details warmup 102.02 ms
+Store Directory sample 1 164.88 ms
+Store Products sample 1 133.1 ms
+Search Organic sample 1 333.82 ms
+Product Details sample 1 99 ms
+Store Directory sample 2 150.28 ms
+Store Products sample 2 149.71 ms
+Search Organic sample 2 334.3 ms
+Product Details sample 2 115.01 ms
+Store Directory sample 3 117.55 ms
+Store Products sample 3 149.82 ms
+Search Organic sample 3 316.59 ms
+Product Details sample 3 99.82 ms
+Store Directory sample 4 133.4 ms
+Store Products sample 4 132.5 ms
+Search Organic sample 4 317.01 ms
+Product Details sample 4 99.6 ms
+Store Directory sample 5 133.31 ms
+Store Products sample 5 132.93 ms
+Search Organic sample 5 334.51 ms
+Product Details sample 5 99.54 ms
+===== MERCHANT LOGIN =====
+Inventory Management warmup 149.34 ms
+Merchant Products warmup 116.22 ms
+Inventory Management sample 1 166.05 ms
+Merchant Products sample 1 117.42 ms
+Inventory Management sample 2 149.06 ms
+Merchant Products sample 2 117.05 ms
+Inventory Management sample 3 150.32 ms
+Merchant Products sample 3 115.82 ms
+Inventory Management sample 4 150.15 ms
+Merchant Products sample 4 120.26 ms
+Inventory Management sample 5 145.93 ms
+Merchant Products sample 5 150.43 ms
+===== CROSS-STORE DENIAL =====
+PASS: Cross-store denial HTTP 403
+Denial rendered: 85.18 ms
+===== BROWSER PERFORMANCE SUMMARY =====
+┌─────────┬────────────────────────┬─────────┬───────────┬────────┬────────┐
+│ (index) │ scenario               │ samples │ median_ms │ max_ms │ min_ms │
+├─────────┼────────────────────────┼─────────┼───────────┼────────┼────────┤
+│ 0       │ 'Store Directory'      │ 5       │ 133.4     │ 164.88 │ 117.55 │
+│ 1       │ 'Store Products'       │ 5       │ 133.1     │ 149.82 │ 132.5  │
+│ 2       │ 'Search Organic'       │ 5       │ 333.82    │ 334.51 │ 316.59 │
+│ 3       │ 'Product Details'      │ 5       │ 99.6      │ 115.01 │ 99     │
+│ 4       │ 'Inventory Management' │ 5       │ 150.15    │ 166.05 │ 145.93 │
+│ 5       │ 'Merchant Products'    │ 5       │ 117.42    │ 150.43 │ 115.82 │
+└─────────┴────────────────────────┴─────────┴───────────┴────────┴────────┘
+PASS: 30/30 measured browser operations
+PASS: Zero unexpected browser/API errors
+PASS: Cross-store denial

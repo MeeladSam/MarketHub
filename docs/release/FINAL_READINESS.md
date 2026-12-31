@@ -1,6 +1,6 @@
 # Release candidate · deployment and submission checklist
 
-**Evidence complete.** All 14 final-release files match. Shared deployment needs owner approval and the team must still demonstrate the full-copy browser flows.
+**Evidence complete.** All 14 final-release files match. Full-copy browser validation is complete on the isolated restored dataset. Shared deployment still needs owner approval.
 
 ## Freeze the revision
 
@@ -49,7 +49,7 @@ The first pass required a local TLS client login for fresh lab accounts. Followi
 
 - [x] Additional isolated checks at the integration snapshot. Headless customer and staff flows recorded zero page errors. COD, delivery, store denial and revocation passed. All five F04 checks passed. Search worker pending 4 → 0 and stock 8 → 6 matched SQL. Logging matched 200, 400 and 500. Forced shutdown rolled back blocked work and reported four undelivered logs. Restart replay committed once.
 - [x] Three last-100 trials each committed 100 and rejected 28. Across 288 operations per configuration, opposing locks produced 144 deadlocks without retry. Ordered locks produced zero. Bounded retry restored 288 commits in the opposing case.
-- [ ] Record end-to-end full-copy browser timings and demonstrate buyer, merchant and denial flows on an approved deployment. Synthetic traces and endpoint timings answer separate questions.
+- [x] Record full-copy browser timings and demonstrate buyer, merchant and denial flows on the isolated restored dataset. See [final acceptance evidence](../database-evidence/final-acceptance/README.md). Shared deployment approval remains outstanding.
 
 ## Final acceptance on the integrated application
 

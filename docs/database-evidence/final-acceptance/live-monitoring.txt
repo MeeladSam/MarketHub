@@ -1,0 +1,32 @@
+Status: healthy | Samples: 1 | Error: null
+Status: healthy | Samples: 1 | Error: null
+Status: healthy | Samples: 2 | Error: null
+Status: healthy | Samples: 2 | Error: null
+Status: healthy | Samples: 2 | Error: null
+Status: healthy | Samples: 3 | Error: null
+┌───────────────────────┬───────────┐
+│ (index)               │ Values    │
+├───────────────────────┼───────────┤
+│ status                │ 'healthy' │
+│ samples               │ 3         │
+│ serverId              │ 1         │
+│ performanceSchema     │ true      │
+│ queriesPerSecond      │ 2.78      │
+│ transactionsPerSecond │ 0         │
+│ p95Ms                 │ 16.596    │
+│ activeConnections     │ 9         │
+│ openTransactions      │ 0         │
+│ activeLockWaits       │ 0         │
+│ bufferPoolHitRatio    │ 99.7258   │
+│ cpuUtilizationPercent │ 0.55      │
+│ diskUsagePercent      │ 5.79      │
+│ replicaStatus         │ 'healthy' │
+│ replicaLagSeconds     │ 0         │
+│ replicaIoRunning      │ true      │
+│ replicaSqlRunning     │ true      │
+│ topQueryDigests       │ 10        │
+└───────────────────────┴───────────┘
+PASS: Live database collector
+PASS: Performance Schema metrics
+PASS: History and interval calculations
+PASS: Live replica monitoring

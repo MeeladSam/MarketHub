@@ -1,0 +1,16 @@
+[READ ROUTING] Replica unavailable: ECONNRESET
+▶ Replica routing with controlled driver responses
+  [32m✔ Healthy browse may be stale, fresh reads always use primary [90m(0.753931ms)[39m[39m
+  [32m✔ Unknown and high lag fall back [90m(0.203767ms)[39m[39m
+  [32m✔ Wrong source identity falls back [90m(0.122388ms)[39m[39m
+  [32m✔ Replica connection reset falls back [90m(0.795888ms)[39m[39m
+  [32m✔ Unreachable replica health falls back [90m(0.233902ms)[39m[39m
+[32m✔ Replica routing with controlled driver responses [90m(42.841405ms)[39m[39m
+[34mℹ tests 6[39m
+[34mℹ suites 0[39m
+[34mℹ pass 6[39m
+[34mℹ fail 0[39m
+[34mℹ cancelled 0[39m
+[34mℹ skipped 0[39m
+[34mℹ todo 0[39m
+[34mℹ duration_ms 85.159945[39m
