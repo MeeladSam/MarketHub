@@ -301,3 +301,133 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+
+/* FIX-04: Responsive layout */
+
+.inventory-page {
+    box-sizing: border-box;
+    width: 100%;
+    min-width: 0;
+}
+
+.inventory-page .inventory-stats > div {
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+.inventory-page .inventory-stats strong {
+    font-variant-numeric: tabular-nums;
+}
+
+.inventory-page .stock-pages {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 16px;
+}
+
+.inventory-page .inventory-table-wrapper {
+    box-sizing: border-box;
+    min-width: 0;
+    max-width: 100%;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    background: var(--bg);
+}
+
+.inventory-page .inventory-table-wrapper th {
+    white-space: nowrap;
+    font-weight: 650;
+}
+
+.inventory-page .inventory-table-wrapper td {
+    vertical-align: middle;
+}
+
+.inventory-page .inventory-table-wrapper td:first-child {
+    min-width: 160px;
+    max-width: 320px;
+    overflow-wrap: anywhere;
+}
+
+.inventory-page .inventory-table-wrapper button {
+    white-space: nowrap;
+}
+
+.inventory-page .inventory-modal {
+    box-sizing: border-box;
+    min-width: 0;
+    max-width: calc(100% - 32px);
+}
+
+.inventory-page .inventory-modal .inventory-form {
+    box-sizing: border-box;
+    min-width: 0;
+    grid-template-columns: minmax(0, 1fr);
+}
+
+.inventory-page .inventory-modal label {
+    min-width: 0;
+    grid-template-columns: minmax(0, 1fr);
+}
+
+.inventory-page .inventory-modal input {
+    box-sizing: border-box;
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+}
+
+.inventory-page .inventory-modal strong,
+.inventory-page .inventory-modal p {
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+.inventory-page .inventory-modal .inventory-form-actions {
+    min-width: 0;
+    flex-wrap: wrap;
+}
+
+.inventory-page .inventory-modal .inventory-form-actions button {
+    max-width: 100%;
+    white-space: normal;
+}
+
+.inventory-page .inventory-modal .inventory-form-actions
+button[type='submit'] {
+    background: var(--primary-dark);
+    color: #fff;
+}
+
+.inventory-page .inventory-modal .inventory-form-actions
+button[type='submit']:hover:not(:disabled) {
+    background: var(--primary-hover);
+}
+
+@media (max-width: 600px) {
+    .inventory-page .inventory-stats > div {
+        padding: 16px;
+    }
+
+    .inventory-page .inventory-stats strong {
+        font-size: 24px;
+    }
+
+    .inventory-page .inventory-modal .inventory-form {
+        padding: 20px;
+        gap: 16px;
+    }
+
+    .inventory-page .inventory-modal .inventory-form-actions button {
+        flex: 1 1 120px;
+    }
+
+    .inventory-page .stock-pages button {
+        flex: 1 1 120px;
+    }
+}

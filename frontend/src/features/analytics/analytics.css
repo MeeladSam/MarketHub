@@ -214,3 +214,175 @@
 .analytics-filters button:hover {
   background: var(--primary-hover);
 }
+
+
+/* FIX-05: Analytics dashboard refinement */
+
+.analytics-page {
+    width: 100%;
+    min-width: 0;
+}
+
+.analytics-page .analytics-container {
+    width: 100%;
+    max-width: 1250px;
+    min-width: 0;
+    margin-inline: auto;
+}
+
+.analytics-page .analytics-header {
+    flex-wrap: wrap;
+}
+
+.analytics-page .analytics-header > div {
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+.analytics-page form.analytics-filters {
+    display: grid;
+    grid-template-columns:
+        minmax(0, 220px)
+        minmax(0, 220px)
+        max-content;
+    align-items: end;
+    justify-content: start;
+    width: 100%;
+    max-width: none;
+    margin: 0 0 22px;
+    gap: 16px;
+    padding: 18px;
+    text-align: left;
+}
+
+.analytics-page .analytics-filters label {
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    min-width: 0;
+    max-width: none;
+    margin: 0;
+    text-align: left;
+}
+
+.analytics-page .analytics-filters input {
+    width: 100%;
+    min-width: 0;
+    max-width: none;
+    min-height: 44px;
+    margin: 0;
+}
+
+.analytics-page .analytics-filters button {
+    width: auto;
+    min-height: 44px;
+    margin: 0;
+    white-space: nowrap;
+    color: var(--bg);
+}
+
+.analytics-page .analytics-stats,
+.analytics-page .analytics-columns,
+.analytics-page .analytics-stat,
+.analytics-page .analytics-panel {
+    min-width: 0;
+}
+
+.analytics-page .analytics-columns {
+    grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+}
+
+.analytics-page .analytics-chart {
+    min-width: 0;
+    max-width: 100%;
+}
+
+.analytics-page .analytics-chart svg {
+    display: block;
+    width: 100%;
+    height: auto;
+}
+
+.analytics-page .analytics-product-top span,
+.analytics-page .analytics-status-top span {
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+.analytics-page .analytics-product-top strong,
+.analytics-page .analytics-status-top strong {
+    flex-shrink: 0;
+}
+
+.analytics-page .analytics-events {
+    display: grid;
+    grid-template-columns:
+        repeat(auto-fit, minmax(min(100%, 180px), 1fr));
+    gap: 12px;
+    margin-top: 18px;
+}
+
+.analytics-page .analytics-event {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 14px 16px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-sm);
+    background: var(--bg-soft);
+}
+
+.analytics-page .analytics-event span {
+    min-width: 0;
+    overflow-wrap: anywhere;
+    color: var(--text);
+}
+
+.analytics-page .analytics-event strong {
+    font-size: 20px;
+    font-variant-numeric: tabular-nums;
+}
+
+.analytics-page .analytics-footer {
+    overflow-wrap: anywhere;
+    line-height: 1.6;
+}
+
+@media (max-width: 900px) {
+    .analytics-page .analytics-columns {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 0;
+    }
+}
+
+@media (max-width: 640px) {
+    .analytics-page form.analytics-filters {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 12px;
+        padding: 14px;
+    }
+
+    .analytics-page .analytics-filters button {
+        grid-column: 1 / -1;
+        width: 100%;
+    }
+
+    .analytics-page .analytics-chart-note {
+        text-align: left;
+    }
+}
+
+@media (max-width: 420px) {
+    .analytics-page form.analytics-filters {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .analytics-page .analytics-header {
+        gap: 12px;
+    }
+
+    .analytics-page .analytics-stat {
+        padding: 12px;
+    }
+}
