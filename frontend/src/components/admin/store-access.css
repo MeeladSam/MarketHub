@@ -550,3 +550,129 @@ body .modal button {
     border-radius: 8px;
     cursor: pointer;
 }
+
+
+/* FIX-02: Admin responsive layout */
+
+/* Active admin tab contrast */
+.store-access-scope .admin-tabs button[aria-current='true'],
+.store-access-scope .admin-tabs button[aria-current='true']:hover {
+    background: var(--mh-blue);
+    color: #fff;
+    box-shadow: var(--shadow-sm);
+}
+
+.store-access-scope .admin-tabs button:focus-visible {
+    outline: 2px solid var(--mh-blue);
+    outline-offset: 2px;
+}
+
+/* Prevent intrinsic grid sizing from widening the modal */
+body .modal__dialog {
+    box-sizing: border-box;
+    min-width: 0;
+    max-width: 100%;
+}
+
+body .modal__head > div {
+    flex: 1;
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+body .modal__close {
+    flex-shrink: 0;
+}
+
+body .modal__body,
+body .modal__body > form,
+body .modal__body .field {
+    min-width: 0;
+    grid-template-columns: minmax(0, 1fr);
+}
+
+body .modal__body .field select {
+    display: block;
+    box-sizing: border-box;
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+    text-overflow: ellipsis;
+}
+
+body .modal__body fieldset {
+    box-sizing: border-box;
+    min-width: 0;
+    max-width: 100%;
+}
+
+body .modal__body .permission-options {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 4px;
+    min-width: 0;
+}
+
+body .modal__body .permission-option {
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+body .modal__body .permission-option input[type='checkbox'] {
+    flex: 0 0 auto;
+    width: 16px;
+    height: 16px;
+    margin: 0;
+}
+
+body .modal__body .permission-option span {
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+body .modal__body .form-hint,
+body .modal__body .form-error {
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+body .modal__actions {
+    min-width: 0;
+}
+
+body .modal__actions > button {
+    max-width: 100%;
+    white-space: normal;
+}
+
+@media (max-width: 480px) {
+    body .modal {
+        padding: 12px;
+    }
+
+    body .modal__dialog {
+        max-height: calc(100dvh - 24px);
+    }
+
+    body .modal__head {
+        padding: 18px 16px 8px;
+        gap: 10px;
+    }
+
+    body .modal__body {
+        padding: 12px 16px 18px;
+        gap: 14px;
+    }
+
+    body .modal__body fieldset {
+        padding: 12px;
+    }
+
+    body .modal__actions > button {
+        flex: 1 1 120px;
+    }
+
+    .store-access-scope .admin-tabs button {
+        flex: 1;
+    }
+}

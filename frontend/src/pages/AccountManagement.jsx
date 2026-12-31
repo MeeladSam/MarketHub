@@ -15,7 +15,7 @@ function AccountManagement() {
   const enabled =
     import.meta.env.VITE_ENABLE_ACCOUNT_MANAGEMENT === 'true'
 
-  const manageableRoles = ['customer', 'staff']
+  const manageableRoles = ['customer', 'merchant']
 
   async function findAccount(event) {
     event.preventDefault()

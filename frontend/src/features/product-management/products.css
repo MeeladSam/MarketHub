@@ -288,3 +288,25 @@
 .delete-product-btn:hover {
   filter: brightness(.9);
 }
+
+
+/* Responsive merchant filter layout */
+.app-content .product-filters {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(180px, 240px);
+  align-items: center;
+  gap: 16px;
+}
+
+.app-content .product-filters > input,
+.app-content .product-filters > select {
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+}
+
+@media (max-width: 600px) {
+  .app-content .product-filters {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
