@@ -1,3 +1,4 @@
+import './merchant-orders.css'
 import { useEffect, useRef, useState } from 'react'
 import { OrderDialog, OrderFilter, OrderMessage, PageHeading, Pagination, StatusBadge } from '../../components/orders/OrderUi.jsx'
 import { orderDate, orderMoney, orderPaymentMethod } from '../../components/orders/order-display.js'
@@ -30,7 +31,7 @@ export default function MerchantOrdersPage({ api }) {
   }
 
   return (
-    <section className="mh-page mh-page--wide">
+    <section className="mh-page mh-page--wide mh-merchant-orders">
       <PageHeading title="Merchant orders" description="Review your store’s orders and manage fulfillment." />
       <section className="mh-card mh-table-card" aria-labelledby="store-orders-title">
         <div className="mh-table-controls">

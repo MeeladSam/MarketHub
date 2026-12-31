@@ -32,80 +32,130 @@ function formatMoney(value, currency = 'ILS') {
 }
 
 function SalesChart({ trend, currency }) {
-  const values = trend.map(item => Number(item.revenue || 0));
-  const maximum = Math.max(...values, 1);
+  const points = trend
+    .map(item => ({
+      ...item,
+      revenue: Number(item.revenue || 0),
+      time: Date.parse(String(item.date).slice(0, 10))
+    }))
+    .filter(item =>
+      Number.isFinite(item.time) &&
+      Number.isFinite(item.revenue)
+    )
+    .sort((a, b) => a.time - b.time);
 
-  const points = trend.map((item, index) => {
-    const x = trend.length === 1
-      ? 450
-      : 45 + (index / (trend.length - 1)) * 810;
+  if (!points.length) {
+    return (
+      <div className="analytics-empty">
+        No sales data for this period.
+      </div>
+    );
+  }
 
-    const y = 240 - (Number(item.revenue || 0) / maximum) * 190;
+  const peak = Math.max(0, ...points.map(p => p.revenue));
+  const scale = peak > 0 ? peak : 1;
+  const first = points[0].time;
+  const last = points[points.length - 1].time;
+  const day = 86400000;
+  const days = Math.max(1, Math.round((last - first) / day) + 1);
 
-    return { x, y, ...item };
-  });
+  const left = 105;
+  const right = 865;
+  const top = 28;
+  const bottom = 205;
+  const plotWidth = right - left;
+  const barWidth = Math.min(28, plotWidth / days * 0.65);
 
-  const line = points.map(p => `${p.x},${p.y}`).join(' ');
-  const area = points.length
-    ? `45,240 ${line} ${points[points.length - 1].x},240`
-    : '';
+  const position = point =>
+    left + ((point.time - first) / day + 0.5) / days * plotWidth;
 
   return (
     <div className="analytics-chart">
-      {points.length === 0 ? (
-        <div className="analytics-empty">No sales data for this period.</div>
-      ) : (
-        <>
-          <svg viewBox="0 0 900 280" role="img" aria-label="Daily revenue chart">
-            {[50, 97.5, 145, 192.5, 240].map(y => (
+      <svg
+        viewBox="0 0 900 250"
+        role="img"
+        aria-label="Reported daily revenue chart"
+      >
+        {[0, 1, 2, 3, 4].map(i => {
+          const y = bottom - i / 4 * (bottom - top);
+          return (
+            <g key={i}>
               <line
-                key={y}
-                x1="45"
-                x2="855"
+                x1={left}
+                x2={right}
                 y1={y}
                 y2={y}
                 stroke="#e2e8f0"
                 strokeDasharray="5 5"
               />
-            ))}
-
-            <polygon points={area} fill="#dbeafe" opacity=".7" />
-
-            <polyline
-              points={line}
-              fill="none"
-              stroke="#2563eb"
-              strokeWidth="3"
-              strokeLinejoin="round"
-              strokeLinecap="round"
-            />
-
-            {points.map((point, index) => (
-              <circle
-                key={index}
-                cx={point.x}
-                cy={point.y}
-                r="4"
-                fill="#2563eb"
+              <text
+                x={left - 10}
+                y={y + 4}
+                textAnchor="end"
+                fill="#64748b"
+                fontSize="14"
               >
-                <title>
-                  {`${point.date}: ${formatMoney(point.revenue, currency)}`}
-                </title>
-              </circle>
-            ))}
+                {formatMoney(scale * i / 4, currency)}
+              </text>
+            </g>
+          );
+        })}
 
-            <text x="45" y="267" fill="#64748b" fontSize="13">
-              {trend[0]?.date}
+        {points.map((point, index) => {
+          const height = Math.max(
+            0,
+            point.revenue / scale * (bottom - top)
+          );
+
+          return (
+            <rect
+              key={index}
+              x={position(point) - barWidth / 2}
+              y={bottom - height}
+              width={barWidth}
+              height={height}
+              rx="3"
+              fill="#2563eb"
+            >
+              <title>
+                {`${point.date}: ${formatMoney(point.revenue, currency)}`}
+              </title>
+            </rect>
+          );
+        })}
+
+        {first === last ? (
+          <text
+            x={(left + right) / 2}
+            y="232"
+            textAnchor="middle"
+            fill="#64748b"
+            fontSize="14"
+          >
+            {String(points[0].date).slice(0, 10)}
+          </text>
+        ) : (
+          <>
+            <text x={left} y="232" fill="#64748b" fontSize="14">
+              {String(points[0].date).slice(0, 10)}
             </text>
-            <text x="855" y="267" textAnchor="end" fill="#64748b" fontSize="13">
-              {trend[trend.length - 1]?.date}
+            <text
+              x={right}
+              y="232"
+              textAnchor="end"
+              fill="#64748b"
+              fontSize="14"
+            >
+              {String(points[points.length - 1].date).slice(0, 10)}
             </text>
-          </svg>
-          <div className="analytics-chart-note">
-            Peak daily revenue: {formatMoney(maximum, currency)}
-          </div>
-        </>
-      )}
+          </>
+        )}
+      </svg>
+
+      <div className="analytics-chart-note">
+        Peak daily revenue: {formatMoney(peak, currency)}
+        {' · '}Reported revenue dates
+      </div>
     </div>
   );
 }
@@ -337,9 +387,26 @@ export default function AnalyticsPage({ token, storeId }) {
             </div>
 
             {data.events && <section className="analytics-panel">
-              <h2>Store events</h2>
+              <h2>Store Events</h2>
               {data.events.length === 0 && <p>No events in this period.</p>}
-              {data.events.map(row => <p key={row.eventType}>{row.eventType} · {formatNumber(row.total)}</p>)}
+              <div className="analytics-events">
+                {data.events.map(row => (
+                  <div className="analytics-event" key={row.eventType}>
+                    <span>
+                      {({
+                        page_view: 'Page views',
+                        search: 'Searches',
+                        product_view: 'Product views',
+                        add_to_cart: 'Add to cart',
+                        checkout: 'Checkouts',
+                        purchase: 'Purchases'
+                      })[row.eventType] ||
+                        String(row.eventType).replace(/_/g, ' ')}
+                    </span>
+                    <strong>{formatNumber(row.total)}</strong>
+                  </div>
+                ))}
+              </div>
             </section>}
             <footer className="analytics-footer">
               Reporting period: {data.period.startDate} to {data.period.endDate}
