@@ -264,3 +264,227 @@
     padding: 16px;
   }
 }
+
+
+/* FIX-03: Monitoring responsive layout */
+
+.monitoring-page,
+.monitoring-page .monitoring-container,
+.monitoring-page .monitoring-panel,
+.monitoring-page .monitoring-stats,
+.monitoring-page .db-health,
+.monitoring-page .db-health-grid,
+.monitoring-page .db-query-panel,
+.monitoring-page .database-alerts,
+.monitoring-page .db-alert-summary {
+    box-sizing: border-box;
+    min-width: 0;
+    max-width: 100%;
+    width: 100%;
+}
+
+.monitoring-page .monitoring-header > *,
+.monitoring-page .monitoring-toolbar > *,
+.monitoring-page .monitoring-stat,
+.monitoring-page .db-metric-card,
+.monitoring-page .db-alert-summary > div,
+.monitoring-page .db-query-panel > *,
+.monitoring-page .database-alerts > *,
+.monitoring-page .db-health > * {
+    min-width: 0;
+    max-width: 100%;
+    overflow-wrap: anywhere;
+}
+
+.monitoring-page .monitoring-badge {
+    flex-shrink: 0;
+}
+
+.monitoring-page .monitoring-toolbar button {
+    color: #fff;
+    white-space: normal;
+}
+
+.monitoring-page .monitoring-toolbar label input {
+    flex-shrink: 0;
+}
+
+.monitoring-page .db-query-panel {
+    grid-template-columns: minmax(0, 1fr);
+}
+
+.monitoring-page .monitoring-table-wrapper,
+.monitoring-page .db-query-scroll,
+.monitoring-page .db-alert-table-wrap {
+    display: block;
+    box-sizing: border-box;
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    border: 1px solid var(--line, #dbe2ea);
+    border-radius: 8px;
+}
+
+.monitoring-page .monitoring-table-wrapper table {
+    min-width: 700px;
+}
+
+.monitoring-page .db-query-scroll table {
+    min-width: 680px;
+}
+
+.monitoring-page .db-alert-table {
+    min-width: 620px;
+}
+
+.monitoring-page .monitoring-table-wrapper th,
+.monitoring-page .db-query-scroll th,
+.monitoring-page .db-alert-table th {
+    background: var(--bg-gray, #f1f5f9);
+    font-weight: 700;
+}
+
+.monitoring-page .monitoring-table-wrapper th,
+.monitoring-page .monitoring-table-wrapper td,
+.monitoring-page .db-query-scroll th,
+.monitoring-page .db-query-scroll td {
+    vertical-align: middle;
+}
+
+.monitoring-page .monitoring-table-wrapper td:nth-child(2) {
+    max-width: 440px;
+    overflow-wrap: anywhere;
+}
+
+.monitoring-page .monitoring-stat strong,
+.monitoring-page .db-metric-card strong,
+.monitoring-page .db-alert-summary strong {
+    font-variant-numeric: tabular-nums;
+}
+
+.monitoring-page .db-chart,
+.monitoring-page .db-chart svg {
+    min-width: 0;
+    max-width: 100%;
+}
+
+.monitoring-page .db-alert-runbook {
+    min-width: 0;
+    max-width: 100%;
+    overflow-wrap: anywhere;
+}
+
+.monitoring-page .db-alert-runbook[open] {
+    background: var(--bg-soft, #f8fafc);
+}
+
+.monitoring-page .db-alert-runbook summary {
+    padding: 3px 0;
+}
+
+.monitoring-page .db-alert-runbook p {
+    margin: 10px 0;
+}
+
+.monitoring-page .db-alert-runbook ol {
+    padding-inline-start: 22px;
+}
+
+@media (min-width: 1100px) {
+    .monitoring-page .monitoring-stat {
+        padding: 20px;
+    }
+
+    .monitoring-page .db-health-grid {
+        gap: 16px;
+    }
+
+    .monitoring-page .db-metric-card {
+        padding: 18px;
+    }
+}
+
+@media (max-width: 650px) {
+    .monitoring-page {
+        padding: 18px 12px;
+    }
+
+    .monitoring-page .monitoring-header {
+        flex-wrap: wrap;
+        gap: 12px;
+        margin-bottom: 18px;
+    }
+
+    .monitoring-page .monitoring-toolbar {
+        padding: 14px;
+        gap: 12px;
+    }
+
+    .monitoring-page .monitoring-toolbar button {
+        width: 100%;
+    }
+
+    .monitoring-page .monitoring-stats {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 10px;
+    }
+
+    .monitoring-page .monitoring-stat {
+        padding: 12px;
+    }
+
+    .monitoring-page .monitoring-stat strong {
+        font-size: 18px;
+        line-height: 1.3;
+    }
+
+    .monitoring-page .monitoring-panel,
+    .monitoring-page .db-health,
+    .monitoring-page .database-alerts {
+        padding: 14px;
+    }
+
+    .monitoring-page .db-health-grid,
+    .monitoring-page .db-alert-summary {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 10px;
+    }
+
+    .monitoring-page .db-health-header {
+        align-items: flex-start;
+    }
+
+    .monitoring-page .db-health-meta {
+        gap: 8px 12px;
+    }
+
+    .monitoring-page .database-alerts {
+        margin-top: 8px;
+    }
+
+    .monitoring-page .monitoring-distribution > div:first-child {
+        flex-wrap: wrap;
+        gap: 6px;
+    }
+
+    .monitoring-page .db-alert-runbook {
+        padding: 10px 12px;
+    }
+}
+
+@media (max-width: 360px) {
+    .monitoring-page .monitoring-stats {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
+
+
+/* FIX-03: Desktop width refinement */
+
+.monitoring-page .monitoring-container {
+    width: 100%;
+    max-width: 1440px;
+    margin-inline: auto;
+}
